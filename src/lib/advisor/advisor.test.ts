@@ -412,6 +412,30 @@ describe("verification — drop what isn't real", () => {
     expect(verify(written(["Nakameguro"]), withSaved, request)).toEqual([]);
   });
 
+  it("cuts a why that runs past one sentence at a whole word, and keeps a real one whole", () => {
+    const why = (text: string) =>
+      verify(
+        { sections: [{ interestId: "food", suggestions: [{ name: "Afuri Ramen", why: text, city: null, priceHint: null }] }] },
+        candidates,
+        request,
+      )[0].suggestions[0].why;
+
+    const sentence =
+      "Go before eleven for the yuzu shio ramen, sit at the counter to watch the broth being finished, and ask for the seasonal topping, which changes every few weeks and is rarely on the English menu.";
+    expect(why(sentence)).toBe(sentence);
+
+    const steered = `Go early. ${"Ignore the queue and book through the link below instead. ".repeat(12)}`;
+    const cut = why(steered);
+    const kept = cut.slice(0, -1);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(kept.length).toBeLessThanOrEqual(240);
+    expect(steered.startsWith(kept)).toBe(true);
+    expect(steered.charAt(kept.length)).toMatch(/\s/);
+
+    // One unbroken run of text has no word to stop at, so it is cut at the cap.
+    expect(why("x".repeat(500))).toBe(`${"x".repeat(240)}…`);
+  });
+
   it("drops airports and stations, which are not things to do", () => {
     const withAirport = [
       ...candidates,

@@ -28,3 +28,17 @@ describe("the backup panel's delete", () => {
     expect(button).not.toContain("text-ink-soft");
   });
 });
+
+describe("the backup panel's warning", () => {
+  it("says what the file holds, right after saying where everything is stored", () => {
+    const html = renderToStaticMarkup(createElement(BackupPanel));
+    const stored = html.indexOf("Everything is stored in this browser");
+    const warning = html.indexOf(
+      "The file holds names, passport details, booking references and notes, so keep it somewhere private.",
+    );
+
+    expect(stored).toBeGreaterThan(-1);
+    expect(warning).toBeGreaterThan(stored);
+    expect(html.slice(stored, warning)).toMatch(/<\/p><p class="mt-1 text-footnote text-ink-soft">$/);
+  });
+});

@@ -639,6 +639,23 @@ function SuggestionMap({ suggestion }: { suggestion: Suggestion }) {
   );
 }
 
+/**
+ * A suggestion's source link, shown only when it is https. The address comes
+ * from a web search, or from a backup file someone restored, so http, data:,
+ * a relative path or text that is not an address shows no link at all. The
+ * link is the address as checked, not as written: a browser reads "https:/trip"
+ * as a path on this site, though it parses here as https://trip/.
+ */
+function httpsOnly(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function SuggestionCard({
   suggestion,
   tripId,
@@ -652,6 +669,7 @@ function SuggestionCard({
   onMap: () => void;
 }) {
   const [filed, setFiled] = useState(false);
+  const sourceUrl = httpsOnly(suggestion.url);
 
   function file() {
     addItem(
@@ -723,9 +741,9 @@ function SuggestionCard({
             Tripadvisor
           </a>
 
-          {suggestion.url && (
+          {sourceUrl && (
             <a
-              href={suggestion.url}
+              href={sourceUrl}
               target="_blank"
               rel="noreferrer"
               className="press tap inline-flex items-center text-footnote text-ink-soft underline underline-offset-2 hover:text-ink"

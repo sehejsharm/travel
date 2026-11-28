@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Trip, TripItem } from "./domain/types";
 import { MAX_URL_LENGTH, SAFE_URL_LENGTH, buildShareLink, decodeTrip, encodeTrip } from "./share";
 
@@ -276,6 +276,69 @@ describe("links made before the strip", () => {
 
     expect(shared?.items.map((item) => item.id)).toEqual(["temple"]);
     expect(shared?.travellerCount).toBe(1);
+  });
+});
+
+describe("links that expand too far", () => {
+  /** A real trip, carrying filler that gzip squeezes to almost nothing. */
+  const padded = (size: number) => legacyToken({ trip, items: items(1, true), filler: " ".repeat(size) });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("are turned away, without expanding the whole thing", async () => {
+    const token = await padded(8 * 1024 * 1024);
+    // A few KB in the link, 8 MB once expanded.
+    expect(token.length).toBeLessThan(20_000);
+
+    // Counts what the decompressor hands on, which is what ends up in memory,
+    // and the largest piece it is handed. Node expands lazily, so the first
+    // count stays low either way; browsers expand a whole piece at once, so
+    // only small pieces keep their memory down.
+    let expanded = 0;
+    let largestIn = 0;
+    const Real = DecompressionStream;
+    vi.stubGlobal(
+      "DecompressionStream",
+      class {
+        readonly writable: WritableStream<BufferSource>;
+        readonly readable: ReadableStream<Uint8Array>;
+        constructor(format: CompressionFormat) {
+          const inbound = new TransformStream<BufferSource, BufferSource>({
+            transform(chunk, controller) {
+              largestIn = Math.max(largestIn, chunk.byteLength);
+              controller.enqueue(chunk);
+            },
+          });
+          this.writable = inbound.writable;
+          this.readable = inbound.readable.pipeThrough(new Real(format)).pipeThrough(
+            new TransformStream<Uint8Array, Uint8Array>({
+              transform(chunk, controller) {
+                expanded += chunk.length;
+                controller.enqueue(chunk);
+              },
+            }),
+          );
+        }
+      },
+    );
+
+    expect(await decodeTrip(token)).toBeUndefined();
+    // Read to the limit and a little past it, never the whole 8 MB.
+    expect(expanded).toBeGreaterThan(0);
+    expect(expanded).toBeLessThan(2 * 1024 * 1024);
+    // Handed over 1 KB at a time, not as the whole link in one piece.
+    expect(largestIn).toBeGreaterThan(0);
+    expect(largestIn).toBeLessThanOrEqual(1024);
+  });
+
+  it("still open when big but within reason", async () => {
+    // Fifty times the whole sample trip, and still under the limit.
+    const shared = await decodeTrip(await padded(500 * 1024));
+
+    expect(shared?.trip.name).toBe("Japan");
+    expect(shared?.items).toHaveLength(1);
   });
 });
 

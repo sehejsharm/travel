@@ -47,7 +47,7 @@ export function verify(
             id: `${section.interestId}-${index}-${key.slice(0, 24)}`,
             interestId: section.interestId,
             name: suggestion.name,
-            why: suggestion.why,
+            why: capWhy(suggestion.why),
             place: placeFor(suggestion.name, suggestion.city ?? source?.city, request),
             tier: source?.tier ?? "web",
             attribution: source?.attribution,
@@ -99,6 +99,21 @@ export function fallbackSections(
   return request.interests
     .filter((interestId) => byInterest.has(interestId))
     .map((interestId) => ({ interestId, suggestions: byInterest.get(interestId)! }));
+}
+
+/**
+ * The write step is asked for one sentence. A long one runs to about 200
+ * characters, and the route already holds a place's one-line detail to 240,
+ * so the same cap leaves an honest sentence whole. Anything longer is not
+ * what was asked for, and may be a planted web page steering the model.
+ */
+const MAX_WHY = 240;
+
+/** Cut back to the last whole word under the cap, and say it was cut. */
+function capWhy(why: string): string {
+  if (why.length <= MAX_WHY) return why;
+  const lastSpace = why.slice(0, MAX_WHY + 1).search(/\s\S*$/);
+  return `${why.slice(0, lastSpace > 0 ? lastSpace : MAX_WHY).trimEnd()}…`;
 }
 
 /**

@@ -123,6 +123,10 @@ export function BackupPanel() {
           Everything is stored in this browser and nowhere else. Clearing site data, reinstalling,
           or switching phones takes it with them. A backup file is how it survives.
         </p>
+        <p className="mt-1 text-footnote text-ink-soft">
+          The file holds names, passport details, booking references and notes, so keep it
+          somewhere private.
+        </p>
       </div>
 
       <dl className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-ink-soft tabular">

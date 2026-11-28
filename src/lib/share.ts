@@ -19,17 +19,24 @@ function fromBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-async function collect(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+async function collect(stream: ReadableStream<Uint8Array>, limit = Infinity): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   const reader = stream.getReader();
+  let total = 0;
 
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
+    // Counted as each piece arrives, so a link that expands past the limit is
+    // given up on before it is held in memory, not after.
+    total += value.length;
+    if (total > limit) {
+      await reader.cancel();
+      throw new RangeError("Share link expands past the limit");
+    }
     chunks.push(value);
   }
 
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   const merged = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -229,13 +236,42 @@ function isItem(value: unknown): value is TripItem {
   );
 }
 
+/**
+ * The most a share link may expand to. The whole sample trip, as stored, is
+ * about 9.5 KB, so this is room for a hundred of it. A link that expands
+ * further was built to freeze the tab of whoever opens it, and is treated as
+ * unreadable.
+ */
+const MAX_DECODED_BYTES = 1024 * 1024;
+
+/**
+ * A decompressor expands each piece it is handed in one go, before anything
+ * downstream can count it, and gzip can turn one byte into about a thousand.
+ * Handing it the link 1 KB at a time keeps that to about 1 MB per piece.
+ */
+const SLICE_BYTES = 1024;
+
+function slices(bytes: Uint8Array<ArrayBuffer>): ReadableStream<Uint8Array<ArrayBuffer>> {
+  let offset = 0;
+  return new ReadableStream({
+    pull(controller) {
+      if (offset >= bytes.length) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(bytes.subarray(offset, offset + SLICE_BYTES));
+      offset += SLICE_BYTES;
+    },
+  });
+}
+
 export async function decodeTrip(token: string): Promise<SharedTrip | undefined> {
   try {
     const bytes = fromBase64Url(token);
-    const stream = new Blob([bytes as BlobPart])
-      .stream()
-      .pipeThrough(new DecompressionStream("gzip"));
-    const json = new TextDecoder().decode(await collect(stream));
+    const stream = slices(bytes as Uint8Array<ArrayBuffer>).pipeThrough(
+      new DecompressionStream("gzip"),
+    );
+    const json = new TextDecoder().decode(await collect(stream, MAX_DECODED_BYTES));
     const parsed: unknown = JSON.parse(json);
 
     if (!isObject(parsed) || !isTrip(parsed.trip) || !Array.isArray(parsed.items)) {

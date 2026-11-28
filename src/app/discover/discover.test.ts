@@ -381,3 +381,65 @@ describe("Discover's sources", () => {
     expect(html).not.toMatch(/[↗→›]/);
   });
 });
+
+describe("Discover's links to a suggestion's source", () => {
+  /** A cached answer, as a restored backup can carry one, with a source link of each kind. */
+  function linked(links: Record<string, string>): AppState["advice"] {
+    const result: AdviceResult = {
+      destination: "Portugal",
+      sections: [
+        {
+          interestId: "food",
+          suggestions: Object.entries(links).map(([name, url], index) => ({
+            id: `s${index}`,
+            interestId: "food",
+            name,
+            why: "Worth it.",
+            place: { name, city: "Lisbon" },
+            tier: "web" as const,
+            attribution: `${name} source`,
+            url,
+          })),
+        },
+      ],
+      tiersUsed: ["web"],
+      generatedAt: "2026-06-01T00:00:00Z",
+    };
+    return [{ tripId: "t1", key: adviceKey("Portugal", ["food"]), result }];
+  }
+
+  beforeEach(() => {
+    view.current = undefined;
+  });
+
+  it("links only to an https address, and shows nothing for any other kind", () => {
+    const html = show(
+      trip({ destinationCountries: ["PT"], interests: ["food"] }),
+      linked({
+        Secure: "https://www.timeout.com/lisbon",
+        Plain: "http://plain.example/",
+        Inline: "data:text/html,<p>hello</p>",
+        Relative: "/trip",
+        Scheme: "javascript:alert(1)",
+        Broken: "not an address",
+        Sneaky: "https:/trip",
+        Pathlike: "https:evil.example/x",
+      }),
+    );
+
+    expect(html).toContain('href="https://www.timeout.com/lisbon"');
+    expect(html).toContain(">Secure source</a>");
+    for (const name of ["Plain", "Inline", "Relative", "Scheme", "Broken"]) {
+      // Every card is drawn; only its link to the source is left out.
+      expect(html).toContain(`Reviews of ${name} on Tripadvisor`);
+      expect(html, `${name}'s link`).not.toContain(`${name} source`);
+    }
+    expect(html).not.toContain("plain.example");
+    expect(html).not.toContain("data:");
+    // Parsed alone these are https, but a browser would open them as paths on
+    // this site, so the link is the address as checked.
+    expect(html).not.toContain('href="https:/trip"');
+    expect(html).not.toContain('href="https:evil.example/x"');
+    expect(html).toContain('href="https://trip/"');
+  });
+});
