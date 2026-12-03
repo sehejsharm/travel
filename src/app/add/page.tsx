@@ -8,10 +8,11 @@ import { ManualAddTripItem } from "@/components/manual-add-trip-item";
 import { Card, Chip, ScreenHeader, ScreenSkeleton } from "@/components/ui";
 import { editReadText, setAddMode, takeShare, useAddDraft, type AddMode } from "@/lib/add-draft";
 import { prepareImage, requestExtraction, sourceForText, type CaptureImage } from "@/lib/capture";
-import { SOURCE_LABELS, type TripItem } from "@/lib/domain/types";
-import type { ExtractionResult } from "@/lib/extract/types";
+import { CATEGORY_LABELS, SOURCE_LABELS, type TripItem } from "@/lib/domain/types";
+import { ESCALATION_THRESHOLD, type ExtractionResult } from "@/lib/extract/types";
 import { fileDraft } from "@/lib/filing";
 import { formatMoney } from "@/lib/reference/fx";
+import { formatDay, formatTime } from "@/lib/rules";
 import { updateItem } from "@/lib/store/state";
 import { findDuplicates, mergeInto, type DuplicateMatch } from "@/lib/dedupe";
 import { useTripView } from "@/lib/store/use-store";
@@ -342,7 +343,7 @@ function AddScreenInner() {
             <div className="mt-3 flex flex-col items-start gap-3 border-t border-line pt-3">
               {/* What it was read as, so only once there is something to read: empty, it said "Manual". */}
               {ready && (
-                <Chip tone={image ? "accent" : "neutral"}>
+                <Chip>
                   {image ? "Screenshot" : SOURCE_LABELS[sourceForText(text)]}
                 </Chip>
               )}
@@ -378,7 +379,7 @@ function AddScreenInner() {
 
           <div aria-live="polite" className="flex flex-col gap-3">
             {error && (
-              <div className="rounded-card bg-critical-soft p-4 text-subheadline text-critical">
+              <div className="rounded-card bg-critical-soft p-4 text-subheadline text-critical status-critical">
                 {error}
               </div>
             )}
@@ -417,7 +418,7 @@ function CaptureButton({
   /** Set only on a way in that stays chosen, like typing it in. */
   pressed?: boolean;
 }) {
-  // Pressed, it is drawn as a selected chip is: the copper wash and border.
+  // Pressed, it is drawn as a selected chip is: the primary wash and border.
   return (
     <button
       type="button"
@@ -459,52 +460,37 @@ function Preview({
   startsTrip?: boolean;
 }) {
   const { draft } = result;
-  const percent = Math.round(result.confidence * 100);
+  // Dates as the timeline shows them: "Mon 14 Dec · 19:55". The model can
+  // write a date some other way, which is shown as written, not "Invalid Date".
+  const when = (iso: string) =>
+    /^\d{4}-\d{2}-\d{2}(T|$)/.test(iso) ? `${formatDay(iso)}${formatTime(iso) ? ` · ${formatTime(iso)}` : ""}` : iso;
 
   const rows: [string, string][] = [
     ["Title", draft.title],
-    ["Category", draft.bookingKind ? `${draft.category} · ${draft.bookingKind}` : draft.category],
-    [
-      "Place",
-      draft.place
-        ? `${draft.place.name}${draft.place.point ? " · grounded" : " · no coordinates"}`
-        : "—",
-    ],
-    ["Starts", draft.startsAt ?? "—"],
-    ["Ends", draft.endsAt ?? "—"],
-    ["Cost", draft.cost ? formatMoney(draft.cost.amount, draft.cost.currency) : "—"],
-    ["Confirmation", draft.confirmationCode ?? "—"],
-    ["Traveller", draft.travelerName ?? "—"],
-    ["Refundable until", draft.refundableUntil ?? "—"],
+    ["Category", CATEGORY_LABELS[draft.category]],
+    ["Place", draft.place?.name ?? "None"],
+    ["Starts", draft.startsAt ? when(draft.startsAt) : "None"],
+    ["Ends", draft.endsAt ? when(draft.endsAt) : "None"],
+    ["Cost", draft.cost ? formatMoney(draft.cost.amount, draft.cost.currency) : "None"],
+    ["Confirmation", draft.confirmationCode ?? "None"],
+    ["Traveller", draft.travelerName ?? "None"],
+    ["Refundable until", draft.refundableUntil ? when(draft.refundableUntil) : "None"],
   ];
 
   return (
     <Card className="animate-pop p-5">
-      <DraftHeading
-        title="Preview"
-        chip={
-          <Chip tone={result.method === "llm" ? "accent" : "neutral"}>
-            {result.method === "llm" ? "Model pass" : "Pattern pass"}
-          </Chip>
-        }
-      />
+      <DraftHeading title="Preview" />
 
-      <div className="mt-3">
-        <div className="flex justify-between text-footnote text-ink-soft">
-          <span>confidence</span>
-          <span className="tabular">{percent}%</span>
-        </div>
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
-          <div
-            className={`h-full rounded-full ${percent >= 60 ? "bg-teal" : "bg-warning"}`}
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-      </div>
+      {/* Which pass read it is not shown; a reading too thin to trust says so in words. */}
+      {result.confidence < ESCALATION_THRESHOLD && (
+        <p className="mt-3 text-footnote text-warning status-warning">
+          Check these before filing: some details may be missing or misread.
+        </p>
+      )}
 
       {result.link && (
-        <div className="mt-3 rounded-control bg-teal-soft px-3 py-3">
-          <p className="text-footnote font-medium text-teal">{result.link.platform} link</p>
+        <div className="mt-3 rounded-control bg-surface-2 px-3 py-3">
+          <p className="text-footnote font-medium text-ink">{result.link.platform} link</p>
           <p className="mt-1 text-footnote text-ink-soft">
             {result.link.metadataFetched
               ? result.link.caption
@@ -515,12 +501,6 @@ function Preview({
         </div>
       )}
 
-      {result.escalationReason && !result.link && (
-        <p className="mt-3 rounded-control bg-surface-2 px-3 py-2 text-footnote text-ink-soft">
-          {result.escalationReason}
-        </p>
-      )}
-
       <dl className="mt-4 divide-y divide-line border-y border-line">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-baseline gap-3 py-2">
@@ -528,7 +508,7 @@ function Preview({
             {/* A booking reference is machine data, so it gets the monospace face. */}
             <dd
               className={`min-w-0 flex-1 text-subheadline break-words tabular ${
-                label === "Confirmation" && value !== "—" ? "font-mono" : ""
+                label === "Confirmation" && value !== "None" ? "font-mono" : ""
               }`}
             >
               {value}

@@ -1,5 +1,7 @@
 import { guard } from "@/lib/api/guard";
+import { paidFeaturesOff } from "@/lib/api/paid-switch";
 import { extract, extractFromImage } from "@/lib/extract";
+import { hasCredentials } from "@/lib/extract/llm";
 import { SOURCE_LABELS, type SourceKind } from "@/lib/domain/types";
 
 /** Long enough for a forwarded booking email, short enough to stay cheap. */
@@ -58,6 +60,15 @@ export async function POST(request: Request) {
 }
 
 async function extractImage(image: unknown, source: SourceKind) {
+  // An image has no free way to be read, so while paid reading is switched
+  // off it is turned away before anything about it matters.
+  if (paidFeaturesOff()) {
+    return Response.json(
+      { error: "Reading screenshots is paused for now. Paste the text instead and it will still work." },
+      { status: 503 },
+    );
+  }
+
   const { data, mediaType } = (image ?? {}) as { data?: unknown; mediaType?: unknown };
 
   if (typeof data !== "string" || data.length === 0) {
@@ -79,11 +90,14 @@ async function extractImage(image: unknown, source: SourceKind) {
   try {
     const result = await extractFromImage(data, mediaType as ImageType, { text: "", source });
 
+    // With a key set, nothing back means the model call failed, which is
+    // worth trying again; only a missing key is about the server's setup.
     if (!result) {
       return Response.json(
         {
-          error:
-            "Reading images needs an ANTHROPIC_API_KEY on the server. Paste the text instead and it will still work.",
+          error: hasCredentials()
+            ? "Could not read that screenshot just now. Try again in a minute, or paste the text instead."
+            : "Reading images needs an ANTHROPIC_API_KEY on the server. Paste the text instead and it will still work.",
         },
         { status: 503 },
       );

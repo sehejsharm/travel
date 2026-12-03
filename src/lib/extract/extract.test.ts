@@ -18,6 +18,57 @@ describe("patterns", () => {
     expect(findMoney("free walking tour, meet at 9")).toBeUndefined();
   });
 
+  // The same hotel booking in three languages, with the price written each way
+  // people write one (PICT table 1).
+  const booking = {
+    English: (price: string) =>
+      `Booking confirmed\nHotel Gracery Shinjuku\nCheck-in: 14 Dec 2026\nCheck-out: 17 Dec 2026\nTotal: ${price}\nConfirmation number: ABC123`,
+    French: (price: string) =>
+      `Réservation confirmée\nHôtel Gracery Shinjuku\nArrivée : 14 décembre 2026\nDépart : 17 décembre 2026\nMontant total : ${price}\nNuméro de confirmation : ABC123`,
+    Japanese: (price: string) =>
+      `予約確認\nホテルグレイスリー新宿\nチェックイン: 2026年12月14日\nチェックアウト: 2026年12月17日\n合計 ${price}\n予約番号: ABC123`,
+  };
+
+  it.each([
+    [1, "€1.234,50", "Japanese", "EUR", 1234.5],
+    [2, "€12,50", "English", "EUR", 12.5],
+    [3, "EUR 12,50", "Japanese", "EUR", 12.5],
+    [4, "EUR 1.234,50", "French", "EUR", 1234.5],
+    [5, "JPY 52400", "Japanese", "JPY", 52400],
+    [6, "¥52400", "French", "JPY", 52400],
+    [7, "249.50 $", "French", "USD", 249.5],
+    [8, "12,50 €", "French", "EUR", 12.5],
+    [9, "52,400 ¥", "English", "JPY", 52400],
+    [10, "150 $", "Japanese", "USD", 150],
+    [11, "52400 ¥", "English", "JPY", 52400],
+    [12, "1.234,50 €", "English", "EUR", 1234.5],
+    [13, "$150", "French", "USD", 150],
+    [14, "USD 249.50", "English", "USD", 249.5],
+    [15, "¥52,400", "French", "JPY", 52400],
+    [16, "JPY 52,400", "Japanese", "JPY", 52400],
+    [17, "USD 150", "English", "USD", 150],
+    [18, "$249.50", "Japanese", "USD", 249.5],
+    [19, "₹1,00,000", "English", "INR", 100000],
+    [20, "INR 2,45,000", "English", "INR", 245000],
+  ] as const)("row %i: reads %s in a %s booking as %s %s", (_row, written, language, currency, amount) => {
+    expect(findMoney(booking[language](written))).toEqual({ amount, currency });
+  });
+
+  it("reads a code written after the amount, and keeps a symbol to its own line", () => {
+    expect(findMoney(booking.French("150 EUR"))).toEqual({ amount: 150, currency: "EUR" });
+    // The next line starting with a number is not the price after the symbol.
+    expect(findMoney("Montant total : 150 €\n2 adultes")).toEqual({ amount: 150, currency: "EUR" });
+  });
+
+  it.each([
+    ["a space", "1 234,50 €"],
+    ["a no-break space", "1 234,50 €"],
+    ["a narrow no-break space", "1 234,50 €"],
+  ])("reads thousands grouped with %s whole, never from partway through", (_gap, written) => {
+    expect(findMoney(booking.English(written))).toEqual({ amount: 1234.5, currency: "EUR" });
+    expect(findMoney(booking.French(written))).toEqual({ amount: 1234.5, currency: "EUR" });
+  });
+
   it("reads day-first, month-first and ISO dates with their times", () => {
     expect(findDates("Departs 14 Oct 2026 19:55", 2026)[0]).toMatchObject({
       date: "2026-10-14",
@@ -88,6 +139,18 @@ Total paid ₹52,400`,
     // Departure takes the origin's offset, arrival the destination's.
     expect(result.draft.startsAt).toBe("2026-10-14T19:55:00+05:30");
     expect(result.draft.endsAt).toBe("2026-10-15T07:25:00+09:00");
+    expect(result.confidence).toBeGreaterThanOrEqual(ESCALATION_THRESHOLD);
+  });
+
+  it("reads a price with no separator in full, so a sure reading is not filed 100 times too small", () => {
+    const result = extractDeterministic({
+      today: TODAY,
+      source: "gmail",
+      text: `Booking confirmed\nHotel Gracery Shinjuku\nCheck-in: 14 Dec 2026\nCheck-out: 17 Dec 2026\nTotal: ¥52400\nConfirmation number: ABC123`,
+    });
+
+    expect(result.draft.cost).toEqual({ amount: 52400, currency: "JPY" });
+    // Sure enough that the model is never asked to put it right.
     expect(result.confidence).toBeGreaterThanOrEqual(ESCALATION_THRESHOLD);
   });
 

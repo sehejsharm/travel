@@ -1,3 +1,4 @@
+import { paidFeaturesOff } from "../api/paid-switch";
 import { extractDeterministic } from "./deterministic";
 import { extractWithLlm, hasCredentials } from "./llm";
 import { fetchPageMetadata } from "./og";
@@ -35,9 +36,11 @@ export async function extract(input: ExtractionInput): Promise<ExtractionResult>
   return {
     ...cheap,
     link,
-    escalationReason: hasCredentials()
-      ? `${reason} Model pass unavailable. Review the fields below.`
-      : `${reason} No API key set, so nothing was escalated.`,
+    escalationReason: paidFeaturesOff()
+      ? `${reason} Reading with the model is paused, so nothing was escalated.`
+      : hasCredentials()
+        ? `${reason} Model pass unavailable. Review the fields below.`
+        : `${reason} No API key set, so nothing was escalated.`,
   };
 }
 
