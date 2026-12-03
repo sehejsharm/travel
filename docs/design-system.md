@@ -29,7 +29,7 @@ computes every pairing from `globals.css`, in both modes.
 | Text on the primary | `accent-ink` | `#ffffff` (7.22:1) | `#06201d` (7.24:1) | Sea glass |
 | Success: done, settled, progress | `ok` | `#005038` | `#77d9b0` | Sea glass |
 | Warning | `warning` | amber `#5e4000` | `#efbe66` | Sea glass |
-| Danger: real blockers only | `critical` | `#851b24` | `#ffb2af` | Sea glass |
+| Danger: real blockers, and the step that confirms a delete | `critical` | `#851b24` | `#ffb2af` | Sea glass |
 | Raised background; fills and tracks | `bg-elevated`; `surface-2`, `surface-3` | `#ffffff`; `#e8efed`, `#dde6e3` | `#131c1f`; `#1c292c`, `#253336` | Derived |
 | Tertiary (disabled, decoration only) | `ink-faint` | ink at 30% | ink at 30% | Derived |
 | Hairlines | `line`, `line-strong` | ink at 10%, 20% | ink at 10%, 20% | Derived |
@@ -82,7 +82,9 @@ Rules:
   legend).
 - `critical` is for real blockers only: a "Fix before you fly" finding, an
   error that stops a save, the storage-limit notice. It always comes with the
-  stop shape and words.
+  stop shape and words. The one exception is the step that confirms a delete
+  (`DestructiveButton` with `confirming`), which carries a bin and words saying
+  what goes instead of the stop shape.
 - Warnings are amber (`warning`) with the triangle, never the primary: a
   warning must not look like something to tap.
 - The status shapes are `.status-critical`, `.status-warning` and
@@ -128,8 +130,8 @@ Across cultures:
   rises in red and falls in green. So words carry money meaning ("left",
   "over"), and over budget is amber, not red.
 - Red is festive in places (luck and celebration in China, weddings in India).
-  Keep it rare, and always beside the stop shape and words, so it reads as a
-  blocker.
+  Keep it rare, and always beside the stop shape (a bin on the step that
+  confirms a delete) and words, so it reads as a blocker.
 - White can mean mourning in parts of East Asia. Near-white surfaces are
   common in apps; ask in testing rather than assume.
 - Teal sits on the boundary between blue and green, and some languages
@@ -272,10 +274,12 @@ Rules:
   radius, 48px tall, full width) for the one thing a screen is for, and only
   one on screen at a time; `SecondaryButton` (primary wash, primary-hue text)
   for supporting actions; `BorderlessButton` (primary-hue text, a wash under a
-  pointer) for quiet ones; `DestructiveButton` (red wash, red text, red from
-  the first tap) for deleting or replacing; `RemoveButton` (secondary text, red under a
-  pointer) for taking one entry out of a list. A link styled as a button uses
-  the matching class string from `styles.ts`.
+  pointer) for quiet ones; `DestructiveButton` for deleting or replacing,
+  always with a bin before words that say what goes: neutral (`surface-2`
+  fill, ink text) while a tap only asks, and red (red wash, red text) on the
+  step that confirms it; `RemoveButton` (secondary text, ink on the `surface-3`
+  fill under a pointer, never red) for taking one entry out of a list. A link
+  styled as a button uses the matching class string from `styles.ts`.
 - Overriding a colour by adding a utility next to one already in a class
   string does not work reliably: Tailwind decides which of two same-property
   utilities wins, not the order they are written in. Use the right variant.

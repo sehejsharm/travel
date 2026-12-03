@@ -59,6 +59,19 @@ vi.mock("@/lib/store/state", async (original) => ({
   updateTrip: vi.fn(),
   createTrip: vi.fn(() => "t2"),
 }));
+/** The budget fields start as a test types them. */
+const typed: { budgetAmount?: string; budgetCurrency?: string } = {};
+vi.mock("react", async (original) => {
+  const react = await original<typeof import("react")>();
+  return {
+    ...react,
+    useState: <S>(initial: S | (() => S)) =>
+      react.useState(() => {
+        const value = typeof initial === "function" ? (initial as () => S)() : initial;
+        return value && typeof value === "object" && "budgetAmount" in value ? { ...value, ...typed } : value;
+      }),
+  };
+});
 
 const { TripForm } = await import("./trip-form");
 const { DestinationPicker } = await import("./destination-picker");
@@ -323,6 +336,31 @@ describe("the trip form's errors", () => {
     );
 
     expect(html).toMatch(/<p id="quick-traveler-name-error" class="[^"]*\bstatus-critical\b[^"]*">Asha is already on the list/);
+  });
+});
+
+describe("the budget's currency", () => {
+  beforeEach(() => {
+    folds.open = true;
+  });
+
+  afterEach(() => {
+    delete typed.budgetAmount;
+    delete typed.budgetCurrency;
+  });
+
+  it("shows the currency typed with the amount, not the one picked, since that is what saves", () => {
+    typed.budgetAmount = "$2000";
+    typed.budgetCurrency = "INR";
+
+    expect(show(trip)).toMatch(/<option value="USD" selected="">USD<\/option>/);
+  });
+
+  it("shows rupees typed with the amount over the home currency when none is picked", () => {
+    typed.budgetAmount = "₹1,50,000";
+    typed.budgetCurrency = "";
+
+    expect(show(trip)).toMatch(/<option value="INR" selected="">INR<\/option>/);
   });
 });
 

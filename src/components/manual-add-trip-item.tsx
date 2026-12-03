@@ -25,7 +25,7 @@ import { suggestPlaces } from "@/lib/reference/places";
 import { updateItem } from "@/lib/store/state";
 import { Disclosure } from "./disclosure";
 import { DraftHeading, DuplicateChoice, FiledNotice, StartsTripNote } from "./filing";
-import { BorderlessButton, Field, PrimaryButton, Segmented, TextInput } from "./form";
+import { BorderlessButton, Field, focusSoon, PrimaryButton, Segmented, TextInput } from "./form";
 import {
   ConfirmationField,
   CostFields,
@@ -125,11 +125,6 @@ function fieldId(key: ManualErrorKey, kind: ManualKind): string {
 // How a flight's ends and other typed places are looked up while typing.
 const FLIGHT_END = { ...FLIGHT_END_FIELD, resolve: (text: string) => resolvePlace(text, true) };
 const suggestWhenTyped = (text: string) => (text.trim() ? suggestPlaces(text) : []);
-
-/** Focus by id once the render in progress has landed. */
-function focusSoon(id: string): void {
-  requestAnimationFrame(() => document.getElementById(id)?.focus());
-}
 
 function filled(values: ManualValues, section: Section): boolean {
   switch (section) {

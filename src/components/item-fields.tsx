@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import type { CostStatus, PlaceRef, Traveler } from "@/lib/domain/types";
+import { readCost } from "@/lib/item-form";
 import { mapEmbedUrl, openInMapsUrl } from "@/lib/maps";
 import { CURRENCY_SYMBOLS } from "@/lib/reference/fx";
 import { groundPlace, suggestAirports, suggestPlaces, type PlaceSuggestion } from "@/lib/reference/places";
@@ -255,6 +256,8 @@ export function CostFields({
   currencyError?: string;
   idPrefix?: string;
 }) {
+  // A currency typed with the amount ("$2000") is the one that saves, so the picker shows it.
+  const shown = readCost(amount, currency).cost?.currency ?? currency;
   return (
     <>
       <div className="grid grid-cols-[1fr_auto] gap-3">
@@ -271,13 +274,13 @@ export function CostFields({
         <Field label="Currency" error={currencyError}>
           <Select
             id={idPrefix && `${idPrefix}-costCurrency`}
-            value={currency}
+            value={shown}
             aria-invalid={currencyError ? true : undefined}
             onChange={(event) => onCurrency(event.target.value)}
           >
             <option value="">No currency</option>
             {/* A code the extractor filed that the list lacks, so the select shows what Save keeps. */}
-            {currency && !CURRENCIES.includes(currency) && <option value={currency}>{currency}</option>}
+            {shown && !CURRENCIES.includes(shown) && <option value={shown}>{shown}</option>}
             {CURRENCIES.map((code) => (
               <option key={code} value={code}>
                 {code}

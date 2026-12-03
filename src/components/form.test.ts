@@ -1,7 +1,8 @@
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Field, Segmented, TextInput } from "./form";
+import { DestructiveButton, Field, RemoveButton, Segmented, TextInput } from "./form";
+import { DELETE_BUTTON_CLASSES, DESTRUCTIVE_BUTTON_CLASSES } from "./styles";
 
 function field(props: { hint?: string; error?: string; group?: boolean }, control: ReactNode): string {
   return renderToStaticMarkup(
@@ -81,5 +82,34 @@ describe("Segmented", () => {
     );
     expect(html).toMatch(/<div role="radiogroup"[^>]*class="[^"]*bg-surface-2[^"]*"/);
     expect(html).not.toContain("bg-accent");
+  });
+});
+
+describe("DestructiveButton", () => {
+  const draw = (confirming?: boolean) =>
+    renderToStaticMarkup(createElement(DestructiveButton, { confirming }, "Delete this item"));
+
+  it("is neutral while a tap only asks, with a bin before its words", () => {
+    const html = draw();
+
+    expect(html).toMatch(/^<button class="[^"]*"><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*<\/svg>Delete this item<\/button>$/);
+    expect(html).toContain(`class="${DELETE_BUTTON_CLASSES} "`);
+    expect(html).not.toContain("critical");
+  });
+
+  it("turns red on the step that confirms, keeping the bin and the words", () => {
+    const html = draw(true);
+
+    expect(html).toContain(`class="${DESTRUCTIVE_BUTTON_CLASSES} "`);
+    expect(html).toMatch(/<\/svg>Delete this item<\/button>$/);
+  });
+});
+
+describe("RemoveButton", () => {
+  it("stays out of red under a pointer, with a wash that shows on a surface-2 row", () => {
+    const html = renderToStaticMarkup(createElement(RemoveButton, null, "Remove"));
+
+    expect(html).not.toContain("critical");
+    expect(html).toContain("hover:bg-surface-3 hover:text-ink");
   });
 });

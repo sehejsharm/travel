@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { loadSampleTrip } from "@/lib/store/state";
 import { hueGradient } from "@/lib/theme";
+import { RecoveryNotice } from "./recovery-notice";
 import { Card } from "./ui";
 
 /** The Sea glass primary's hue in OKLCH (--accent sits at 190). */
@@ -25,6 +26,8 @@ export function FirstRun() {
 
   return (
     <div className="flex flex-col gap-5 py-2">
+      {/* First: an empty app may be one whose trips could not be opened. */}
+      <RecoveryNotice />
       {/* There is no trip yet to take a colour from, so the hero takes the primary's. */}
       <section
         className="hero-surface relative isolate overflow-hidden rounded-container p-6 text-white shadow-float sm:p-8"

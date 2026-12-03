@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Trip } from "@/lib/domain/types";
+import { DELETE_BUTTON_CLASSES, DESTRUCTIVE_BUTTON_CLASSES } from "@/components/styles";
+import type { Trip, TripItem } from "@/lib/domain/types";
 import type { AppState } from "@/lib/store/state";
 import type { TripView } from "@/lib/store/use-store";
 
@@ -15,6 +16,38 @@ vi.mock("@/lib/store/use-store", async (original) => ({
   useTripView: () => view.current!,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+
+/*
+ * Pressing Delete is calling the handler the screen last drew it with.
+ * useState keeps its values between static renders, call by call, so a
+ * press can be drawn again.
+ */
+const remove: { press?: () => void } = {};
+vi.mock("@/components/form", async (original) => {
+  const actual = await original<typeof import("@/components/form")>();
+  return {
+    ...actual,
+    DestructiveButton: (props: ComponentProps<typeof actual.DestructiveButton>) => {
+      remove.press = () => props.onClick?.(undefined as never);
+      return createElement(actual.DestructiveButton, props);
+    },
+  };
+});
+const slots: unknown[] = [];
+let slot = 0;
+vi.mock("react", async (original) => {
+  const react = await original<typeof import("react")>();
+  return {
+    ...react,
+    useState: <S>(initial: S | (() => S)) => {
+      const index = slot++;
+      if (!(index in slots)) slots[index] = typeof initial === "function" ? (initial as () => S)() : initial;
+      const update = (next: S | ((current: S) => S)) =>
+        void (slots[index] = typeof next === "function" ? (next as (current: S) => S)(slots[index] as S) : next);
+      return [slots[index] as S, update];
+    },
+  };
+});
 
 const TripSettings = (await import("./page")).default;
 
@@ -37,10 +70,28 @@ const lisbon: Trip = {
   travelers: [],
 };
 
+/** Two things filed for Lisbon, and one for Tokyo that a delete of Lisbon leaves alone. */
+const items = [
+  { id: "i1", tripId: "t2" },
+  { id: "i2", tripId: "t2" },
+  { id: "i3", tripId: "t1" },
+] as TripItem[];
+
+let filed = items;
+
 /** The screen with Lisbon as the trip being looked at, and Tokyo beside it. */
-function show(): string {
-  const state = { trips: [tokyo, lisbon], activeTripId: lisbon.id, items: [], checklist: [], advice: [] } as unknown as AppState;
-  view.current = { state, trip: lisbon, items: [], checklist: [], flags: [], hydrated: true, empty: false };
+function show(stored = items): string {
+  slots.length = 0;
+  filed = stored;
+  return again();
+}
+
+/** The same screen drawn again, keeping whatever a press changed. */
+function again(): string {
+  slot = 0;
+  const state = { trips: [tokyo, lisbon], activeTripId: lisbon.id, items: filed, checklist: [], advice: [] } as unknown as AppState;
+  const mine = filed.filter((item) => item.tripId === lisbon.id);
+  view.current = { state, trip: lisbon, items: mine, checklist: [], flags: [], hydrated: true, empty: false };
   return renderToStaticMarkup(createElement(TripSettings));
 }
 
@@ -85,5 +136,29 @@ describe("the trip's details", () => {
 
     expect(form).toBeDefined();
     expect(form).toMatch(/\bkey=\{trip\.id\}/);
+  });
+});
+
+describe("deleting the trip", () => {
+  /** The class of the button with these words, drawn with its bin first. */
+  const buttonClass = (html: string, words: string) =>
+    html.match(new RegExp(`<button class="([^"]*)"><svg[^>]*aria-hidden="true"[^>]*>(?:(?!</svg>)[\\s\\S])*</svg>${words}</button>`))?.[1];
+
+  it("is neutral until the confirm step, then red and says what goes", () => {
+    expect(buttonClass(show(), "Delete this trip")).toContain(DELETE_BUTTON_CLASSES);
+
+    remove.press!();
+
+    expect(buttonClass(again(), "Tap again to delete “Lisbon” and its 2 items")).toContain(DESTRUCTIVE_BUTTON_CLASSES);
+  });
+
+  it("counts one item as one, and names no items when the trip has none", () => {
+    show(items.slice(1));
+    remove.press!();
+    expect(again()).toContain("</svg>Tap again to delete “Lisbon” and its 1 item</button>");
+
+    show(items.slice(2));
+    remove.press!();
+    expect(again()).toContain("</svg>Tap again to delete “Lisbon”</button>");
   });
 });

@@ -14,7 +14,7 @@ import { Celebrate } from "./celebrate";
 import { CoverPicker } from "./cover-picker";
 import { DestinationPicker } from "./destination-picker";
 import { Disclosure } from "./disclosure";
-import { BorderlessButton, Field, PrimaryButton, Select, TextInput } from "./form";
+import { BorderlessButton, Field, focusSoon, PrimaryButton, Select, TextInput } from "./form";
 import { InterestPicker } from "./interest-picker";
 import { dayError, legInputId, LegsEditor } from "./legs-editor";
 import { LineIcon } from "./line-icon";
@@ -35,11 +35,6 @@ function inDays(days: number): string {
 function nights(start: string, end: string): number {
   const count = Math.round(daysBetween(start, end));
   return Number.isFinite(count) ? Math.max(0, count) : 0;
-}
-
-/** Focus by id once the render in progress has landed (and opened a section, if it had to). */
-function focusSoon(id: string): void {
-  requestAnimationFrame(() => document.getElementById(id)?.focus());
 }
 
 /** The optional sections a problem can be inside, which must open before it can be fixed. */
@@ -215,7 +210,8 @@ export function TripForm({
     : (pendingNameError(draft.travelers, travelerName) ??
       (attempted && travelerName.trim() ? "Not added yet. Tap Add, or clear the name." : undefined));
 
-  const budgetCurrency = budgetCurrencyOf(draft);
+  // A currency typed with the amount is the one that saves, so the picker shows it.
+  const budgetCurrency = budget?.currency ?? budgetCurrencyOf(draft);
   const hasBudget = budget !== undefined;
 
   /** Where each problem is on screen, and the folded section it is in, if any. */

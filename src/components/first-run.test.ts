@@ -1,12 +1,20 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { FirstRun } from "./first-run";
+import { describe, expect, it, vi } from "vitest";
+
+/* Drawn as a marker, so a test can see where the screen puts it; its own test draws the real one. */
+vi.mock("./recovery-notice", () => ({ RecoveryNotice: () => createElement("aside", null, "Recovery notice") }));
+
+const { FirstRun } = await import("./first-run");
 
 /* The first screen anyone sees, as static HTML. */
 const html = renderToStaticMarkup(createElement(FirstRun));
 
 describe("the first-run screen", () => {
+  it("puts the notice about trips that could not be opened first, above the hero", () => {
+    expect(html).toMatch(/^<div class="[^"]*"><aside>Recovery notice<\/aside><section class="hero-surface /);
+  });
+
   it("leads with what the app does that others do not", () => {
     expect(html).toMatch(/<h1[^>]*>Your bookings, filed and checked\.<\/h1>/);
   });

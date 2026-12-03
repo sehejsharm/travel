@@ -256,6 +256,7 @@ function TravelerEditorForm({
         {traveler && (
           <div className="border-t border-line pt-4">
             <DestructiveButton
+              confirming={confirmDelete}
               onClick={() => {
                 if (!confirmDelete) {
                   setConfirmDelete(true);
@@ -265,7 +266,7 @@ function TravelerEditorForm({
                 onClose();
               }}
             >
-              {confirmDelete ? "Tap again to remove" : "Remove traveller"}
+              {confirmDelete ? `Tap again to remove ${traveler.name}` : "Remove traveller"}
             </DestructiveButton>
           </div>
         )}

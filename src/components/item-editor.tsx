@@ -311,6 +311,7 @@ function ItemEditorForm({
             </SecondaryButton>
           )}
           <DestructiveButton
+            confirming={confirmDelete}
             onClick={() => {
               if (!confirmDelete) {
                 setConfirmDelete(true);
@@ -320,7 +321,7 @@ function ItemEditorForm({
               onClose();
             }}
           >
-            {confirmDelete ? "Tap again to delete" : "Delete"}
+            {confirmDelete ? "Tap again to delete it" : "Delete this item"}
           </DestructiveButton>
         </div>
       </div>

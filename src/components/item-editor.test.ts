@@ -10,11 +10,13 @@ vi.mock("./sheet", () => ({
 }));
 
 /*
- * Pressing Save is calling the handler the sheet last drew it with. The price
- * fields start as a test types them, and the store's writes are stubbed so
- * what would be saved can be read.
+ * Pressing Save or Delete is calling the handler the sheet last drew it with.
+ * The price fields start as a test types them, and the store's writes are
+ * stubbed so what would be saved can be read. useState keeps its values
+ * between static renders, call by call, so a press can be drawn again.
  */
 const save: { press?: () => void } = {};
+const remove: { press?: () => void } = {};
 vi.mock("./form", async (original) => {
   const actual = await original<typeof import("./form")>();
   return {
@@ -23,27 +25,40 @@ vi.mock("./form", async (original) => {
       save.press = () => props.onClick?.(undefined as never);
       return createElement(actual.PrimaryButton, props);
     },
+    DestructiveButton: (props: ComponentProps<typeof actual.DestructiveButton>) => {
+      remove.press = () => props.onClick?.(undefined as never);
+      return createElement(actual.DestructiveButton, props);
+    },
   };
 });
 const typed: { costAmount?: string; costCurrency?: string } = {};
+const slots: unknown[] = [];
+let slot = 0;
 vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
   return {
     ...react,
-    useState: <S>(initial: S | (() => S)) =>
-      react.useState(() => {
+    useState: <S>(initial: S | (() => S)) => {
+      const index = slot++;
+      if (!(index in slots)) {
         const value = typeof initial === "function" ? (initial as () => S)() : initial;
-        return value && typeof value === "object" && "costAmount" in value ? { ...value, ...typed } : value;
-      }),
+        slots[index] = value && typeof value === "object" && "costAmount" in value ? { ...value, ...typed } : value;
+      }
+      const update = (next: S | ((current: S) => S)) =>
+        void (slots[index] = typeof next === "function" ? (next as (current: S) => S)(slots[index] as S) : next);
+      return [slots[index] as S, update];
+    },
   };
 });
 vi.mock("@/lib/store/state", async (original) => ({
   ...(await original<typeof import("@/lib/store/state")>()),
   updateItem: vi.fn(),
+  removeItem: vi.fn(),
 }));
 
 const { ItemEditor } = await import("./item-editor");
-const { updateItem } = await import("@/lib/store/state");
+const { removeItem, updateItem } = await import("@/lib/store/state");
+const { DELETE_BUTTON_CLASSES, DESTRUCTIVE_BUTTON_CLASSES } = await import("./styles");
 
 const trip: Trip = {
   id: "t1",
@@ -69,7 +84,15 @@ const item: TripItem = {
   createdAt: "2026-09-01T00:00:00Z",
 };
 
+/** A fresh sheet. */
 function show(onClose: () => void = () => undefined): string {
+  slots.length = 0;
+  return again(onClose);
+}
+
+/** The same sheet drawn again, keeping whatever a press changed. */
+function again(onClose: () => void = () => undefined): string {
+  slot = 0;
   return renderToStaticMarkup(createElement(ItemEditor, { item, trip, onClose }));
 }
 
@@ -154,6 +177,22 @@ describe("the item sheet's price", () => {
     expect(show()).toMatch(/<option value="CHF" selected="">CHF<\/option>/);
   });
 
+  it("shows the currency typed with the amount, not the one picked, since Save keeps that one", () => {
+    typed.costAmount = "$2000";
+    typed.costCurrency = "INR";
+
+    expect(show()).toMatch(/<option value="USD" selected="">USD<\/option>/);
+  });
+
+  it("shows rupees typed with the amount when no currency is picked", () => {
+    typed.costAmount = "₹1,50,000";
+    typed.costCurrency = "";
+    const html = show();
+
+    expect(html).toMatch(/<option value="INR" selected="">INR<\/option>/);
+    expect(html).not.toContain("Pick a currency");
+  });
+
   it("saves no price when none is typed, and asks for nothing", () => {
     const onClose = vi.fn();
     const html = show(onClose);
@@ -161,6 +200,28 @@ describe("the item sheet's price", () => {
 
     expect(html).not.toMatch(/Not an amount|Pick a currency/);
     expect(vi.mocked(updateItem).mock.calls[0][1].cost).toBeUndefined();
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("the item sheet's delete", () => {
+  /** The class of the button with these words, drawn with its bin first. */
+  const buttonClass = (html: string, words: string) =>
+    html.match(new RegExp(`<button class="([^"]*)"><svg[^>]*aria-hidden="true"[^>]*>(?:(?!</svg>)[\\s\\S])*</svg>${words}</button>`))?.[1];
+
+  it("is neutral until the confirm step, then red with words that say what goes", () => {
+    vi.mocked(removeItem).mockClear();
+    const onClose = vi.fn();
+    expect(buttonClass(show(onClose), "Delete this item")).toContain(DELETE_BUTTON_CLASSES);
+
+    remove.press!();
+    const html = again(onClose);
+
+    expect(buttonClass(html, "Tap again to delete it")).toContain(DESTRUCTIVE_BUTTON_CLASSES);
+    expect(removeItem).not.toHaveBeenCalled();
+
+    remove.press!();
+    expect(removeItem).toHaveBeenCalledWith("i1");
     expect(onClose).toHaveBeenCalled();
   });
 });

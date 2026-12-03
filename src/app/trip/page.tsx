@@ -26,6 +26,7 @@ export default function TripSettings() {
     router.replace("/");
     return <ScreenSkeleton />;
   }
+  const filed = tripItems(state, trip.id).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -141,6 +142,7 @@ export default function TripSettings() {
           <SecondaryButton onClick={() => setNewTripOpen(true)}>Start another trip</SecondaryButton>
 
           <DestructiveButton
+            confirming={confirmDelete}
             onClick={() => {
               if (!confirmDelete) {
                 setConfirmDelete(true);
@@ -151,7 +153,7 @@ export default function TripSettings() {
             }}
           >
             {confirmDelete
-              ? `Tap again to delete "${trip.name}" and its ${tripItems(state, trip.id).length} items`
+              ? `Tap again to delete “${trip.name}”${filed ? ` and its ${filed} item${filed === 1 ? "" : "s"}` : ""}`
               : "Delete this trip"}
           </DestructiveButton>
         </Card>

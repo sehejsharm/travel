@@ -59,7 +59,7 @@ export function InterestPicker({
                 <span className="text-subheadline font-medium text-ink">{interest.label}</span>
                 <span className="text-caption text-ink-soft">{interest.blurb}</span>
               </span>
-              {/* The unticked edge is field-edge, 3:1 like any control's; ticked, a drawn check on copper. */}
+              {/* The unticked edge is field-edge, 3:1 like any control's; ticked, a drawn check on the primary. */}
               <span
                 aria-hidden="true"
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${

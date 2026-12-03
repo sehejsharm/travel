@@ -15,8 +15,8 @@
 
 /*
  * A field's edge is field-edge, 3:1 on any surface, so an empty one can be
- * found. Focus is the copper outline every control gets (globals.css), shown
- * at once, with the border turning copper beside it. Placeholders are
+ * found. Focus is the primary outline every control gets (globals.css), shown
+ * at once, with the border turning primary beside it. Placeholders are
  * ink-soft: on some fields they are the only hint there is.
  */
 export const INPUT_CLASSES =
@@ -25,9 +25,9 @@ export const INPUT_CLASSES =
 /*
  * Apple's pop-up button: a native select drawn as text with no box, for a
  * small choice inside a row (whose job a task is). Secondary text while its
- * empty choice (value "") is picked, primary once something is; copper only
- * in the wash under a pointer and the focus outline, since copper marks the
- * primary action. 16px, so Safari does not zoom into it.
+ * empty choice (value "") is picked, primary once something is; the primary
+ * colour only in the wash under a pointer and the focus outline, since it
+ * marks the primary action. 16px, so Safari does not zoom into it.
  */
 export const POPUP_BUTTON_CLASSES =
   "press min-h-11 cursor-pointer rounded-control bg-transparent px-2 text-callout text-ink has-[option[value='']:checked]:text-ink-soft hover:bg-accent-soft";
@@ -35,7 +35,7 @@ export const POPUP_BUTTON_CLASSES =
 /*
  * The button looks, so a link that acts as a button (a Link to /trip/new, say) is drawn exactly like one.
  * Disabled, a button is drawn as the doc has it: ink-faint text on a surface-3 fill (no fill on
- * a borderless one) and the not-allowed cursor, not a faded copper bar that still looks like the
+ * a borderless one) and the not-allowed cursor, not a faded primary bar that still looks like the
  * way on.
  */
 export const PRIMARY_BUTTON_CLASSES =
@@ -44,18 +44,24 @@ export const PRIMARY_BUTTON_CLASSES =
 export const SECONDARY_BUTTON_CLASSES =
   "press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-accent-soft px-4 py-2 text-subheadline font-medium text-accent-strong disabled:cursor-not-allowed disabled:bg-surface-3 disabled:text-ink-faint";
 
-/* Something that cannot be undone: red from the first tap, not only on the confirming one. */
+/* The step that confirms something that cannot be undone: red, beside a bin and words saying what goes. */
 export const DESTRUCTIVE_BUTTON_CLASSES =
   "press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-critical-soft px-4 py-2 text-subheadline font-medium text-critical disabled:cursor-not-allowed disabled:bg-surface-3 disabled:text-ink-faint";
 
+/* The same button before that step: neutral, since a first tap only asks. */
+export const DELETE_BUTTON_CLASSES =
+  "press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-surface-2 px-4 py-2 text-subheadline font-medium text-ink disabled:cursor-not-allowed disabled:bg-surface-3 disabled:text-ink-faint";
+
 /*
- * Removing one entry from a list: quiet secondary text, turning red under a
- * pointer, so a column of them does not shout. Its own class string rather
+ * Removing one entry from a list: quiet secondary text, so a column of them
+ * does not shout, turning to ink on surface-3 under a pointer, a wash that
+ * shows on a card and on a surface-2 row alike. Red is kept for a step that
+ * confirms a delete. Its own class string rather
  * than overrides on the borderless one, because Tailwind decides which of two
  * same-property utilities wins, not the order they are written in.
  */
 export const REMOVE_BUTTON_CLASSES =
-  "press inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3 py-2 text-subheadline font-medium text-ink-soft hover:bg-critical-soft hover:text-critical disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";
+  "press inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3 py-2 text-subheadline font-medium text-ink-soft hover:bg-surface-3 hover:text-ink disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";
 
 export const BORDERLESS_BUTTON_CLASSES =
   "press inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3 py-2 text-subheadline font-medium text-accent-strong hover:bg-accent-soft disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";

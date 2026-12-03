@@ -1,8 +1,10 @@
 "use client";
 
 import { cloneElement, isValidElement, useId, type ReactNode } from "react";
+import { LineIcon } from "./line-icon";
 import {
   BORDERLESS_BUTTON_CLASSES,
+  DELETE_BUTTON_CLASSES,
   DESTRUCTIVE_BUTTON_CLASSES,
   INPUT_CLASSES,
   PRIMARY_BUTTON_CLASSES,
@@ -14,6 +16,11 @@ import {
  * The shared form controls. Their looks live in styles.ts, so links and
  * server components can share them.
  */
+
+/** Focus by id once the render in progress has landed (and opened a section, if it had to). */
+export function focusSoon(id: string): void {
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
+}
 
 /**
  * A label over its control, with a hint or an error under it. The hint and
@@ -161,13 +168,21 @@ export function SecondaryButton({
   );
 }
 
-/** Deleting or replacing something: the tinted shape in the critical tone. */
+/**
+ * Deleting or replacing something, always with a bin before its words.
+ * Neutral while a tap only asks, and red on the step that confirms it.
+ */
 export function DestructiveButton({
+  confirming = false,
   children,
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { confirming?: boolean }) {
   return (
-    <button {...props} className={`${DESTRUCTIVE_BUTTON_CLASSES} ${props.className ?? ""}`}>
+    <button
+      {...props}
+      className={`${confirming ? DESTRUCTIVE_BUTTON_CLASSES : DELETE_BUTTON_CLASSES} ${props.className ?? ""}`}
+    >
+      <LineIcon name="bin" size={16} className="shrink-0" />
       {children}
     </button>
   );

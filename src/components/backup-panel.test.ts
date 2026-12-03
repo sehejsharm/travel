@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backup } from "@/lib/store/backup";
 import type { AppState } from "@/lib/store/state";
-import { DESTRUCTIVE_BUTTON_CLASSES } from "./styles";
+import { DELETE_BUTTON_CLASSES, DESTRUCTIVE_BUTTON_CLASSES } from "./styles";
 
 /*
  * Pressing the panel's buttons without a browser. useState keeps its values
@@ -36,6 +36,9 @@ vi.mock("./form", async (original) => {
     };
   return { ...form, PrimaryButton: pressable(form.PrimaryButton), DestructiveButton: pressable(form.DestructiveButton) };
 });
+
+/* Drawn as a marker, so a test can see where the panel puts it; its own test draws the real one. */
+vi.mock("./recovery-notice", () => ({ RecoveryNotice: () => createElement("aside", null, "Recovery notice") }));
 
 const restoring = { fails: false };
 vi.mock("@/lib/store/backup", async (original) => ({
@@ -88,12 +91,30 @@ describe("the backup panel's sizes", () => {
 });
 
 describe("the backup panel's delete", () => {
-  it("is drawn red from the first tap, not quiet grey", () => {
-    const html = show();
-    const button = html.match(/<button([^>]*)>Delete all my data<\/button>/)?.[1] ?? "";
+  /** The class of the button with these words, drawn with its bin first. */
+  const buttonClass = (html: string, words: string) =>
+    html.match(new RegExp(`<button[^>]*class="([^"]*)"[^>]*><svg[^>]*aria-hidden="true"[^>]*>(?:(?!</svg>)[\\s\\S])*</svg>${words}</button>`))?.[1];
 
-    expect(button).toContain(DESTRUCTIVE_BUTTON_CLASSES);
-    expect(button).not.toContain("text-ink-soft");
+  it("is neutral until the confirm step, then red with words that say what goes", () => {
+    const first = show();
+    expect(buttonClass(first, "Delete all my data")).toContain(DELETE_BUTTON_CLASSES);
+    expect(first).not.toContain("Tap again");
+
+    presses["Delete all my data"]();
+    const second = again();
+
+    expect(buttonClass(second, "Tap again to delete every trip")).toContain(DESTRUCTIVE_BUTTON_CLASSES);
+    expect(second).not.toContain("Delete all my data");
+  });
+
+  it("draws Replace everything red at once, since it is already the step that confirms a restore", () => {
+    expect(buttonClass(show({ pending: backup }), "Replace everything")).toContain(DESTRUCTIVE_BUTTON_CLASSES);
+  });
+});
+
+describe("the backup panel's recovery notice", () => {
+  it("comes first, above the panel itself", () => {
+    expect(show()).toMatch(/^<aside>Recovery notice<\/aside><section [^>]*><div><p class="text-headline">Back up your trips</);
   });
 });
 
