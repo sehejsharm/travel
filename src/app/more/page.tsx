@@ -1,51 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BackupPanel } from "@/components/backup-panel";
+import { EmergencyNumbers } from "@/components/emergency-numbers";
+import { Segmented } from "@/components/form";
 import { LEGAL_PAGES } from "@/components/legal";
 import { InstallPrompt } from "@/components/install-prompt";
 import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
 import { Card, EmptyState, ScreenHeader, ScreenSkeleton, SectionTitle } from "@/components/ui";
+import { readAppearance, setAppearance, subscribeAppearance, type Appearance } from "@/lib/appearance";
 import { toCalendar } from "@/lib/calendar";
 import { CONTACT_EMAIL } from "@/lib/contact";
-import { buildShareLink, type ShareLink } from "@/lib/share";
+import { download } from "@/lib/download";
+import { buildShareLink, sendShareLink, type ShareLink } from "@/lib/share";
 import { useTripView } from "@/lib/store/use-store";
 import { destinationBriefs } from "@/lib/rules";
 
-function download(filename: string, contents: string, type: string) {
-  const url = URL.createObjectURL(new Blob([contents], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+type ShareState = "idle" | "too-big" | "shared" | "copied" | "copy-failed";
 
-/**
- * A country's emergency line with each number a link that calls it: "110
- * police / 119 fire and ambulance" keeps its words, and 110 and 119 dial.
- */
-function EmergencyNumbers({ numbers }: { numbers: string }) {
-  return numbers.split(/(\d+)/).map((part, index) =>
-    index % 2 === 1 ? (
-      <a
-        key={index}
-        href={`tel:${part}`}
-        className="tap inline-flex min-h-11 items-center font-medium tabular underline underline-offset-2"
-      >
-        {part}
-      </a>
-    ) : (
-      part
-    ),
-  );
-}
+const SHARE_COPY: Record<ShareState, string> = {
+  idle: "A link anyone can open to see the plan",
+  "too-big": "This trip is too big to fit in a link",
+  shared: "Shared. Prices and confirmations are stripped out",
+  copied: "Link copied. Prices and confirmations are stripped out",
+  "copy-failed": "Could not copy the link",
+};
+
+const APPEARANCES: { value: Appearance; label: string }[] = [
+  { value: "system", label: "Match phone" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
 
 export default function MoreScreen() {
   const { trip, items, hydrated } = useTripView();
-  const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
+  const [shareState, setShareState] = useState<ShareState>("idle");
   const [shareLink, setShareLink] = useState<ShareLink>();
+  const appearance = useSyncExternalStore(subscribeAppearance, readAppearance, () => "system" as const);
 
   if (!hydrated) return <ScreenSkeleton />;
   if (!trip) {
@@ -65,32 +57,38 @@ export default function MoreScreen() {
   const briefs = destinationBriefs({ trip, items, now: new Date() });
 
   async function share() {
+    // What the last press said is about the last link, not this one.
+    setShareState("idle");
     try {
       const link = await buildShareLink(trip!, items, window.location.origin);
       setShareLink(link);
 
       // A link this long will not survive being pasted; do not pretend it will.
       if (link.size === "too-big") {
-        setShareState("failed");
+        setShareState("too-big");
         return;
       }
 
-      if (navigator.share) {
-        await navigator.share({ title: trip!.name, url: link.url });
-        setShareState("idle");
+      const outcome = await sendShareLink(link, trip!.name);
+      // Closing the share sheet is a choice, not a failure: nothing to say,
+      // and no warning about a link that was never sent.
+      if (outcome === "cancelled") {
+        setShareLink(undefined);
         return;
       }
-
-      await navigator.clipboard.writeText(link.url);
-      setShareState("copied");
+      setShareState(outcome);
     } catch {
-      setShareState("failed");
+      // The link could not be made at all, so there was nothing to copy.
+      setShareState("copy-failed");
     }
   }
 
+  // Only a link that went somewhere gets the warning about its length and the note on what it left out.
+  const sent = shareState === "shared" || shareState === "copied";
+
   return (
     <div className="flex flex-col gap-6">
-      <ScreenHeader eyebrow="More" title={trip.name} meta="Export, share, and what is on the ground." />
+      <ScreenHeader eyebrow={trip.name} title="More" meta="Export, share, and what is on the ground." />
 
       <section>
         <SectionTitle>Take it with you</SectionTitle>
@@ -109,10 +107,10 @@ export default function MoreScreen() {
             <span>
               <span className="block text-headline">Push to calendar</span>
               <span className="mt-1 block text-footnote text-ink-soft">
-                Downloads an .ics any calendar app reads
+                Adds the trip to your calendar
               </span>
             </span>
-            <span aria-hidden="true" className="text-ink-faint">↓</span>
+            <span aria-hidden="true" className="text-ink-soft">↓</span>
           </button>
 
           <button
@@ -123,18 +121,14 @@ export default function MoreScreen() {
             <span>
               <span className="block text-headline">Share the plan</span>
               <span className="mt-1 block text-footnote text-ink-soft">
-                {shareState === "copied"
-                  ? "Link copied. Prices and confirmations are stripped out"
-                  : shareState === "failed"
-                    ? "This trip is too big to fit in a link"
-                    : "A read-only link, held in the URL itself"}
+                {SHARE_COPY[shareState]}
               </span>
             </span>
-            <span aria-hidden="true" className="text-ink-faint">↗</span>
+            <span aria-hidden="true" className="text-ink-soft">↗</span>
           </button>
 
-          {shareLink && shareLink.size !== "safe" && (
-            <p className="px-4 py-3 text-footnote text-warning">
+          {shareLink && shareLink.size !== "safe" && (sent || shareState === "too-big") && (
+            <p className="status-warning px-4 py-3 text-footnote text-warning">
               {shareLink.size === "too-big" ? (
                 <>
                   The whole trip comes to {shareLink.length.toLocaleString()} characters, which is
@@ -150,7 +144,7 @@ export default function MoreScreen() {
             </p>
           )}
 
-          {shareLink?.trimmedTo !== undefined && shareState === "copied" && (
+          {sent && shareLink?.trimmedTo !== undefined && (
             <p className="px-4 py-3 text-footnote text-ink-soft">
               The full trip was too long for a reliable link, so this one carries the{" "}
               {shareLink.trimmedTo} scheduled items. Unscheduled ideas were left out.
@@ -180,7 +174,7 @@ export default function MoreScreen() {
           <Card className="divide-y divide-line">
             {briefs.map(({ country, hoursFromHome }) => (
               <div key={country.code} className="px-4 py-3">
-                <p className="text-subheadline font-medium text-teal">{country.name}</p>
+                <p className="text-subheadline font-medium text-ink">{country.name}</p>
                 {/* Emergency first, on its own row, each number a tap from a call. */}
                 <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 text-subheadline">
                   <dt className="text-ink-soft">Emergency</dt>
@@ -211,6 +205,11 @@ export default function MoreScreen() {
         <SectionTitle>This device</SectionTitle>
         <InstallPrompt />
         <BackupPanel />
+        {/* Unbroken labels, so Match phone takes the room it needs on a phone and Light and Dark give it up. */}
+        <Card className="flex flex-col gap-3 whitespace-nowrap p-4">
+          <p className="text-headline">Appearance</p>
+          <Segmented label="Appearance" value={appearance} options={APPEARANCES} onChange={setAppearance} />
+        </Card>
       </section>
 
       <section>
@@ -226,7 +225,7 @@ export default function MoreScreen() {
                 Something wrong, or something missing? Tell us.
               </span>
             </span>
-            <span aria-hidden="true" className="shrink-0 text-ink-faint">
+            <span aria-hidden="true" className="shrink-0 text-ink-soft">
               ↗
             </span>
           </a>

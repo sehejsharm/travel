@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { download } from "@/lib/download";
 import {
   backupFilename,
   backupSizeError,
@@ -52,16 +53,8 @@ export function BackupPanel() {
       });
   }, [state]);
 
-  function download() {
-    const blob = new Blob([JSON.stringify(buildBackup(state), null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = backupFilename();
-    link.click();
-    URL.revokeObjectURL(url);
+  function exportBackup() {
+    download(backupFilename(), JSON.stringify(buildBackup(state), null, 2), "application/json");
     setMessage(`Saved ${backupFilename()}.`);
     setError(undefined);
   }
@@ -104,7 +97,13 @@ export function BackupPanel() {
 
   function apply(mode: RestoreMode) {
     if (!pending) return;
-    restore(pending, mode);
+    try {
+      restore(pending, mode);
+    } catch {
+      // A restore works out the whole new state before it writes any of it, so the old data stands.
+      refuse("That backup could not be restored, so nothing was changed.");
+      return;
+    }
     setMessage(
       mode === "merge"
         ? `Merged ${pending.state.trips.length} trip(s) into what you had.`
@@ -141,7 +140,7 @@ export function BackupPanel() {
         {quota && (
           <div className="flex gap-1">
             <dt>site total</dt>
-            <dd className={nearFull ? "text-critical" : "text-ink"}>
+            <dd className={nearFull ? "status-critical text-critical" : "text-ink"}>
               {formatBytes(quota.usage)} of {formatBytes(quota.quota)}
             </dd>
           </div>
@@ -149,14 +148,14 @@ export function BackupPanel() {
       </dl>
 
       {nearFull && (
-        <p className="rounded-control bg-critical-soft px-3 py-2 text-footnote text-critical">
+        <p className="status-critical rounded-control bg-critical-soft px-3 py-2 text-footnote text-critical">
           This site is near its storage limit. Export a backup now: the browser may start evicting
           data.
         </p>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <SecondaryButton type="button" onClick={download}>
+        <SecondaryButton type="button" onClick={exportBackup}>
           Export backup
         </SecondaryButton>
         <BorderlessButton
@@ -201,13 +200,13 @@ export function BackupPanel() {
       )}
 
       {message && (
-        <p role="status" className="text-footnote text-ok">
+        <p role="status" className="status-ok text-footnote text-ok">
           {message}
         </p>
       )}
       {/* Announced as it lands: the file picker has closed by then, and focus did not move. */}
       {error && (
-        <p id={errorId} role="alert" className="text-footnote text-critical">
+        <p id={errorId} role="alert" className="status-critical text-footnote text-critical">
           {error}
         </p>
       )}

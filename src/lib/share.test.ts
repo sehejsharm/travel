@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Trip, TripItem } from "./domain/types";
-import { MAX_URL_LENGTH, SAFE_URL_LENGTH, buildShareLink, decodeTrip, encodeTrip } from "./share";
+import {
+  MAX_URL_LENGTH,
+  SAFE_URL_LENGTH,
+  buildShareLink,
+  decodeTrip,
+  encodeTrip,
+  sendShareLink,
+  type ShareLink,
+} from "./share";
 
 const trip: Trip = {
   id: "t1",
@@ -24,6 +32,36 @@ function items(count: number, scheduled: boolean): TripItem[] {
     createdAt: "2026-09-01T00:00:00Z",
     startsAt: scheduled ? "2026-10-15T09:00:00+09:00" : undefined,
   }));
+}
+
+/*
+ * Table 3 of the review, against the real builder. Titles are seeded random
+ * words, which squeeze down about as badly as real text, and every id, date
+ * and place is fixed, so a trip comes to the same length on every run. The
+ * lengths in the comments are what this generator gives today; the bands
+ * are what count.
+ */
+function plan(dated: number, ideas: number): TripItem[] {
+  let seed = 12345;
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const word = () =>
+    Array.from({ length: 8 }, () => "abcdefghijklmnopqrstuvwxyz"[Math.floor(random() * 26)]).join("");
+  const item = (index: number, startsAt?: string): TripItem => ({
+    id: `i${index}`,
+    tripId: "t1",
+    title: Array.from({ length: 5 }, word).join(" "),
+    category: "activity",
+    source: "manual",
+    confidence: 1,
+    extractionMethod: "deterministic",
+    createdAt: "2026-09-01T00:00:00Z",
+    startsAt,
+    place: { name: word(), city: "Tokyo", countryCode: "JP", point: { lat: 35 + random(), lng: 139 + random() } },
+  });
+  return [
+    ...Array.from({ length: dated }, (_, index) => item(index, `2026-10-${14 + (index % 8)}T10:00:00+09:00`)),
+    ...Array.from({ length: ideas }, (_, index) => item(dated + index)),
+  ];
 }
 
 /**
@@ -288,9 +326,9 @@ describe("links that expand too far", () => {
   });
 
   it("are turned away, without expanding the whole thing", async () => {
-    const token = await padded(8 * 1024 * 1024);
-    // A few KB in the link, 8 MB once expanded.
-    expect(token.length).toBeLessThan(20_000);
+    const token = await padded(4 * 1024 * 1024);
+    // A few KB in the link, short enough to be unpacked at all, and 4 MB once expanded.
+    expect(token.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
 
     // Counts what the decompressor hands on, which is what ends up in memory,
     // and the largest piece it is handed. Node expands lazily, so the first
@@ -347,14 +385,56 @@ describe("share link sizing", () => {
     expect(SAFE_URL_LENGTH).toBeLessThan(MAX_URL_LENGTH);
   });
 
-  it("classifies by length the way the UI expects", () => {
-    const classify = (length: number) =>
-      length <= SAFE_URL_LENGTH ? "safe" : length > MAX_URL_LENGTH ? "too-big" : "risky";
+  const band = ({ size, trimmedTo }: ShareLink) => ({ size, trimmedTo });
+  const share = (dated: number, ideas: number) => buildShareLink(trip, plan(dated, ideas), "https://manifest.trip");
 
-    expect(classify(900)).toBe("safe");
-    expect(classify(SAFE_URL_LENGTH)).toBe("safe");
-    expect(classify(SAFE_URL_LENGTH + 1)).toBe("risky");
-    expect(classify(MAX_URL_LENGTH + 1)).toBe("too-big");
+  it("sends a small trip whole in a safe link", async () => {
+    // Row 15: about 1,200 characters.
+    expect(band(await share(8, 0))).toEqual({ size: "safe", trimmedTo: undefined });
+  });
+
+  it("leaves the ideas out when that makes the link safe", async () => {
+    // Rows 2, 3, 5, 6, 11 and 18: about 3,850 and 6,450 whole, about 1,200 without the ideas.
+    expect(band(await share(8, 30))).toEqual({ size: "safe", trimmedTo: 8 });
+    expect(band(await share(8, 60))).toEqual({ size: "safe", trimmedTo: 8 });
+  });
+
+  it("sends the whole trip in a long link while it is under the limit", async () => {
+    // Rows 4, 7 and 13: about 4,100, all scheduled, so nothing to leave out.
+    expect(band(await share(40, 0))).toEqual({ size: "risky", trimmedTo: undefined });
+    // Rows 10, 17 and 19: about 6,750, whole, since the scheduled items alone are not safe either.
+    expect(band(await share(40, 30))).toEqual({ size: "risky", trimmedTo: undefined });
+  });
+
+  it("falls back to the scheduled items in a long link, rather than refuse a trip that fits", async () => {
+    // Row 1: about 9,350 whole, past the limit; about 4,100 without the ideas.
+    const link = await share(40, 60);
+
+    expect(band(link)).toEqual({ size: "risky", trimmedTo: 40 });
+    expect(link.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
+    expect(link.length).toBe(link.url.length);
+    expect((await decodeTrip(link.url.split("#")[1]!))?.items).toHaveLength(40);
+  });
+
+  it("refuses only a trip whose scheduled items alone are past the limit", async () => {
+    // Rows 12, 14 and 16: about 9,500 for the scheduled items alone.
+    for (const ideas of [0, 30, 60]) {
+      const link = await share(100, ideas);
+
+      expect(band(link), `100 scheduled, ${ideas} ideas`).toEqual({ size: "too-big", trimmedTo: undefined });
+      expect(link.length).toBeGreaterThan(MAX_URL_LENGTH);
+    }
+  });
+
+  it("gives a reader of a cut or edited link the empty page, not half a trip", async () => {
+    // Rows 8, 9, 20 and 21: the link went out whole and was damaged on the way.
+    for (const [dated, ideas] of [[8, 30], [8, 60], [40, 0], [8, 0]]) {
+      const token = (await share(dated, ideas)).url.split("#")[1]!;
+
+      expect(await decodeTrip(token)).toBeDefined();
+      expect(await decodeTrip(token.slice(0, Math.floor(token.length / 2)))).toBeUndefined();
+      expect(await decodeTrip(`${token.slice(0, 40)}X${token.slice(41)}`)).toBeUndefined();
+    }
   });
 
   it("has unscheduled items to drop when a trip is too big", () => {
@@ -369,5 +449,78 @@ describe("share link sizing", () => {
     expect(link.url.startsWith("https://manifest.trip/share#")).toBe(true);
     expect(link.size).toBe("safe");
     expect(link.length).toBe(link.url.length);
+  });
+});
+
+describe("sending a share link", () => {
+  const link: ShareLink = { url: "https://manifest.trip/share#abc", size: "safe", length: 31 };
+  const cancelled = () => Promise.reject(new DOMException("Share canceled", "AbortError"));
+  const refused = () => Promise.reject(new DOMException("Write permission denied", "NotAllowedError"));
+
+  it("says shared when the share sheet sends it, with the trip's name", async () => {
+    const share = vi.fn(() => Promise.resolve());
+    const writeText = vi.fn(() => Promise.resolve());
+
+    expect(await sendShareLink(link, "Japan", { share, clipboard: { writeText } })).toBe("shared");
+    expect(share).toHaveBeenCalledWith({ title: "Japan", url: link.url });
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("says cancelled, not failed, when the share sheet is closed", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+
+    expect(await sendShareLink(link, "Japan", { share: cancelled, clipboard: { writeText } })).toBe("cancelled");
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("copies the link where there is no share sheet", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+
+    expect(await sendShareLink(link, "Japan", { clipboard: { writeText } })).toBe("copied");
+    expect(writeText).toHaveBeenCalledWith(link.url);
+  });
+
+  it("says the copy failed when the clipboard is blocked", async () => {
+    expect(await sendShareLink(link, "Japan", { clipboard: { writeText: refused } })).toBe("copy-failed");
+  });
+
+  it("copies instead when the share sheet refuses for any other reason", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+
+    expect(await sendShareLink(link, "Japan", { share: refused, clipboard: { writeText } })).toBe("copied");
+    expect(await sendShareLink(link, "Japan", { share: refused, clipboard: { writeText: refused } })).toBe("copy-failed");
+  });
+});
+
+describe("making and opening a link", () => {
+  /* What encodeTrip made for privateTrip and privateItems before it stopped reading the stream by hand. */
+  const RECORDED =
+    "H4sIAAAAAAAAA52TS2_bMBCE_4qw19IGJcdxzVuQtIXjPnzwoWjhw9baSItQpEGt0hqG_ntBqX7FySG9SdRyZviNuAMJvAGzA87BgKSgwGFFYGC-9eITdgk20lQOFJS-olvfOAlbMDD7CgpyqoUdCnvXf2GqwfyE-wWsFNSCQe5Qolyms-tBqgfpFSgglz9bzjJQYKmIu_-FsVTEOOve8dbncf5-EZdYtvuE8FabdqVAAj6RpRDdVq0CFqpOnB8sF6WA6uDMDmCExUaxO7IlJ-KTbzU-YsyDQoXvqPzy_pFdAWr_NGd3Jln7JqyjSlEhW1CwsRjfd3vuM5dzwOQTurzkZOaEQg8Y7fHoXYQLOF0lyGHjg8ShD5-hVYAh8BPaxTOfOboaXzU4HO2S_tFgPvseDTr-9Y2c4V_q90Zro_U7PTYj3bdxMZROzagfmhqtOz_3wDm5GFUPp2MF9EcCrmO-LySljzBzEgoVO66F13FTIBTKj-J6OtDpsrM3Wv-AVu1_cKo2ll5t9mNTl1xFKBg4QUly_O3OC-7rOumxQtfgS0Weiy2R6xIvf94XAG88O4lCFgXM6Go4vZ6kCqwrwKSj8XAyySZte84q_X9Q2Smow-WwFLobDSZr_wJ1HwF8JgQAAA";
+
+  /* gzip's header names the system that packed it (byte 9): Unix here, something else on a Mac. */
+  const body = (token: string) => {
+    const bytes = fromBase64Url(token);
+    bytes[9] = 0;
+    return bytes;
+  };
+
+  it("makes the same link as before", async () => {
+    expect(body(await encodeTrip(privateTrip, privateItems))).toEqual(body(RECORDED));
+  });
+
+  it("still opens a link it made", async () => {
+    const link = await buildShareLink(privateTrip, privateItems, "https://manifest.trip");
+
+    expect((await decodeTrip(link.url.split("#")[1]!))?.trip.name).toBe("Kyoto in autumn");
+  });
+
+  it("does not unpack a link longer than the app ever hands out", async () => {
+    // A whole trip of 100 scheduled items and 60 ideas: a real link, past the limit.
+    const token = await encodeTrip(trip, plan(100, 60));
+    expect(token.length).toBeGreaterThan(MAX_URL_LENGTH);
+    expect(JSON.parse(await rawPayload(token)).items).toHaveLength(160);
+
+    expect(await decodeTrip(token)).toBeUndefined();
+    expect(await decodeTrip("A".repeat(MAX_URL_LENGTH + 1))).toBeUndefined();
   });
 });

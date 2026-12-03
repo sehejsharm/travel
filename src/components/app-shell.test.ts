@@ -120,3 +120,30 @@ describe("the folded sidebar", () => {
     expect(rail).toMatch(/aria-label="Switch trip"[^>]*>[\s\S]*Japan in spring/);
   });
 });
+
+describe("the skip link", () => {
+  it("is the first link on a screen, and lands on the screen itself", () => {
+    const html = shell("/cabinet");
+
+    expect(html.slice(html.indexOf("<a "))).toMatch(/^<a href="#main" class="sr-only focus:not-sr-only [^"]*">Skip to main content<\/a>/);
+    expect(html).toMatch(/<main(?=[^>]*\bid="main")(?=[^>]*\btabindex="-1")[^>]*>/);
+  });
+
+  it("clears the status bar in the installed app, and draws no ring round the screen it lands on", () => {
+    const html = shell("/cabinet");
+
+    expect(html).toMatch(/<a href="#main" class="[^"]*focus:top-\[max\(0\.75rem,env\(safe-area-inset-top\)\)\]/);
+    expect(html).toMatch(/<main [^>]*class="[^"]*\boutline-none\b/);
+  });
+});
+
+describe("the phone header's More", () => {
+  it("says More in words beside the dots", () => {
+    const header = /<header[\s\S]*?<\/header>/.exec(shell("/"))?.[0] ?? "";
+    const more = /<a [^>]*href="\/more"[^>]*>[\s\S]*?<\/a>/.exec(header)?.[0] ?? "";
+
+    expect(more).toMatch(/<\/svg>More<\/a>$/);
+    expect(more).not.toContain("aria-label");
+    expect(more).toContain("min-h-11");
+  });
+});

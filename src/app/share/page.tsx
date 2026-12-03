@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EmergencyNumbers } from "@/components/emergency-numbers";
 import { Mark } from "@/components/mark";
 import { useEffect, useState } from "react";
 import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
@@ -28,26 +29,6 @@ function groupByDay(items: TripItem[]): [string, TripItem[]][] {
 }
 
 const IDEA_CATEGORIES: ItemCategory[] = ["place", "activity"];
-
-/**
- * A country's emergency line with each number a link that calls it: "110
- * police / 119 fire and ambulance" keeps its words, and 110 and 119 dial.
- */
-function EmergencyNumbers({ numbers }: { numbers: string }) {
-  return numbers.split(/(\d+)/).map((part, index) =>
-    index % 2 === 1 ? (
-      <a
-        key={index}
-        href={`tel:${part}`}
-        className="tap inline-flex min-h-11 items-center font-medium tabular underline underline-offset-2"
-      >
-        {part}
-      </a>
-    ) : (
-      part
-    ),
-  );
-}
 
 export default function SharedTripPage() {
   // The initial state must match the prerendered HTML, so the fragment is only
@@ -101,7 +82,7 @@ export default function SharedTripPage() {
   return (
     <article className="flex flex-col gap-10">
       <header className="border-b border-line pb-8">
-        <p className="text-footnote font-medium text-accent-strong">
+        <p className="text-footnote font-medium text-ink-soft">
           {briefs.map((brief) => brief.country.name).join(" · ") || "Trip"}
         </p>
         <h1 className="mt-2 text-large-title lg:text-display">{trip.name}</h1>
@@ -163,7 +144,7 @@ export default function SharedTripPage() {
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {briefs.map(({ country }) => (
               <div key={country.code}>
-                <h3 className="text-subheadline font-medium text-teal">{country.name}</h3>
+                <h3 className="text-subheadline font-medium text-ink">{country.name}</h3>
                 {/* Emergency first, on its own row, each number a tap from a call. */}
                 <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 text-subheadline">
                   <dt className="text-ink-soft">Emergency</dt>

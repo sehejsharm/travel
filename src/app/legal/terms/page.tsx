@@ -21,7 +21,7 @@ export default function Terms() {
       </Section>
 
       <Section heading="The checks are information, not advice">
-        <p className="rounded-card border border-warning bg-warning-soft p-4 text-warning">
+        <p className="status-warning rounded-card border border-warning bg-warning-soft p-4 text-warning">
           <strong className="font-medium">Manifest is not a legal, immigration, medical, insurance or financial adviser,
           and its findings are not advice.</strong> Visa requirements, passport validity rules,
           vaccination guidance, customs and duty-free allowances, baggage rules and currency

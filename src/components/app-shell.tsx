@@ -192,6 +192,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="lg:flex lg:min-h-dvh">
+      {/* First, so a keyboard user can pass the sidebar and header in one key
+          press. Below the status bar in the installed app, as the header is. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[max(0.75rem,env(safe-area-inset-top))] focus:left-3 focus:z-50 focus:rounded-full focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-3 focus:text-subheadline focus:font-medium focus:text-ink"
+      >
+        Skip to main content
+      </a>
+
       {/* Split view: the sidebar holds navigation, the pane beside it holds the
           screen, and a hairline separates them. It folds to icons on demand. */}
       <aside
@@ -266,15 +275,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <TripSwitcher />
               <Link
                 href="/more"
-                aria-label="More"
                 aria-current={isActive(pathname, "/more") ? "page" : undefined}
-                className={`press flex h-11 w-11 items-center justify-center rounded-control ${
+                className={`press flex min-h-11 items-center gap-1 rounded-control px-3 text-footnote font-medium ${
                   isActive(pathname, "/more")
                     ? "bg-accent-soft text-accent-strong"
                     : "text-ink-soft"
                 }`}
               >
                 {MORE.icon}
+                {MORE.label}
               </Link>
             </div>
           </div>
@@ -283,7 +292,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Keyed on the route so each navigation replays the entrance. */}
         <main
           key={pathname}
-          className="animate-page pb-safe mx-auto w-full max-w-3xl flex-1 px-5 pt-5 lg:max-w-4xl lg:px-10 lg:pt-10 lg:pb-16"
+          id="main"
+          tabIndex={-1}
+          // The skip link lands here; a ring round the whole screen would only get in the way.
+          className="animate-page pb-safe mx-auto w-full max-w-3xl flex-1 px-5 pt-5 outline-none lg:max-w-4xl lg:px-10 lg:pt-10 lg:pb-16"
         >
           {children}
         </main>
