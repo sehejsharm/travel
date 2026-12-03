@@ -28,13 +28,20 @@ export function TripHero({
   const nights = Math.max(0, Math.round(daysBetween(trip.startDate, trip.endDate)));
   const underway = !trip.datesTbd && daysToGo <= 0 && daysBetween(now, trip.endDate) >= 0;
   const critical = readiness.criticalOpen;
+  // The hero names only the day of the next booking; Next up below shows whatever comes first.
+  const nextBooking = items
+    .filter(
+      (item) =>
+        item.category === "booking" && item.startsAt && Date.parse(item.startsAt) >= now.getTime(),
+    )
+    .sort((a, b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!))[0];
 
   return (
     <section
       // Remounting on the trip id is what makes switching trips cross-fade
       // instead of hard-cutting to the next gradient.
       key={trip.id}
-      className="animate-hero-in grain relative isolate overflow-hidden rounded-container text-white shadow-float"
+      className="hero-surface animate-hero-in grain relative isolate overflow-hidden rounded-container text-white shadow-float"
       style={{
         backgroundImage:
           trip.accentHue === undefined ? heroGradient(seed) : hueGradient(trip.accentHue),
@@ -43,7 +50,7 @@ export function TripHero({
       <div className="relative p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-footnote font-medium text-white/80">
+            <p className="text-footnote font-medium text-white">
               {trip.datesTbd
                 ? "No dates yet"
                 : underway
@@ -53,7 +60,7 @@ export function TripHero({
                     : "Wrapped"}
             </p>
             <h1 className="mt-1 text-title-1 sm:text-display">{trip.name}</h1>
-            <p className="mt-1 text-subheadline text-white/80">
+            <p className="mt-1 text-pretty text-subheadline text-white">
               {trip.datesTbd ? (
                 <Link
                   href="/trip"
@@ -64,7 +71,8 @@ export function TripHero({
               ) : (
                 <>
                   {formatDay(trip.startDate)} – {formatDay(trip.endDate)}
-                  {nights > 0 && ` · ${nights} nights`}
+                  {/* A non-breaking space, so a phone never leaves "nights" apart from its number. */}
+                  {nights > 0 && ` · ${nights}\u00a0nights`}
                 </>
               )}
             </p>
@@ -72,7 +80,7 @@ export function TripHero({
 
           <Link
             href="/trip"
-            className="press tap inline-flex h-8 shrink-0 items-center rounded-button-sm border border-white/25 bg-white/10 px-3 text-footnote font-medium backdrop-blur-sm hover:bg-white/20"
+            className="press tap inline-flex h-8 shrink-0 items-center rounded-button-sm border border-white/25 bg-black/10 px-3 text-footnote font-medium backdrop-blur-sm hover:bg-black/20"
           >
             Edit
           </Link>
@@ -83,7 +91,7 @@ export function TripHero({
             {countries.map((code) => (
               <li
                 key={code}
-                className="rounded-badge border border-white/20 bg-white/10 px-2 py-1 text-caption"
+                className="rounded-badge border border-white/20 bg-black/10 px-2 py-1 text-caption"
               >
                 {flagEmoji(code)} {getCountry(code)?.name ?? code}
               </li>
@@ -96,15 +104,30 @@ export function TripHero({
 
           <div className="min-w-0 flex-1">
             <p className="text-subheadline font-medium">
-              {critical > 0
-                ? `${critical} thing${critical === 1 ? "" : "s"} to fix before you fly`
-                : "Nothing blocking: you are clear to fly"}
+              {critical > 0 ? (
+                `${critical} thing${critical === 1 ? "" : "s"} to fix before you fly`
+              ) : trip.travelers.length === 0 || items.length === 0 ? (
+                // Visas and passports are checked per traveller, and bookings
+                // only once filed, so an empty trip is not yet clear to fly.
+                <>
+                  Nothing blocking&nbsp;yet.{" "}
+                  <Link
+                    href={trip.travelers.length === 0 ? "/trip" : "/add"}
+                    className="press tap inline-block underline decoration-white/40 underline-offset-2"
+                  >
+                    Add who is going and your bookings, and they get checked too
+                  </Link>
+                </>
+              ) : (
+                "Nothing blocking: you are clear to fly"
+              )}
             </p>
-            <p className="mt-1 text-footnote text-white/80 tabular">
+            <p className="mt-1 text-footnote text-white tabular">
               {readiness.done}/{readiness.total} done
               {/* The hero counts criticals once, as the headline; warnings get the same words as their Checks group. */}
               {readiness.warningOpen > 0 && ` · ${readiness.warningOpen} worth a look`}
               {` · ${items.length} filed`}
+              {nextBooking && ` · next booking ${formatDay(nextBooking.startsAt!).replace(/ /g, "\u00a0")}`}
               {!trip.datesTbd && !underway && daysToGo > 0 && (
                 <>
                   {" · "}
@@ -117,7 +140,7 @@ export function TripHero({
           <Link
             href="/checks"
             aria-label="Open checks"
-            className="press tap inline-flex h-8 shrink-0 items-center rounded-button-sm border border-white/25 bg-white/10 px-3 text-footnote font-medium backdrop-blur-sm hover:bg-white/20"
+            className="press tap inline-flex h-8 shrink-0 items-center rounded-button-sm border border-white/25 bg-black/10 px-3 text-footnote font-medium backdrop-blur-sm hover:bg-black/20"
           >
             Checks
           </Link>

@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -33,6 +33,24 @@ vi.mock("./sheet", () => ({
     createElement("section", null, children, footer),
 }));
 
+/*
+ * Pressing the main button is calling the handler it was given on the last
+ * render, with the router stubbed so where it goes can be read.
+ */
+const button: { press?: () => void } = {};
+vi.mock("./form", async (original) => {
+  const actual = await original<typeof import("./form")>();
+  return {
+    ...actual,
+    PrimaryButton: (props: ComponentProps<typeof actual.PrimaryButton>) => {
+      button.press = () => props.onClick?.(undefined as never);
+      return createElement(actual.PrimaryButton, props);
+    },
+  };
+});
+const router = { push: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 const { Onboarding } = await import("./onboarding");
 
 function show(step: number): string {
@@ -55,5 +73,27 @@ describe("the introduction", () => {
     expect(show(3)).toContain(
       "No account, and it works with no signal, exactly when you need a booking reference most.",
     );
+  });
+});
+
+describe("the introduction's last button", () => {
+  it("opens a new trip, as Start my trip promises, and marks the tour as seen", () => {
+    router.push.mockClear();
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem });
+    expect(show(3)).toContain("Start my trip");
+    button.press!();
+
+    expect(router.push).toHaveBeenCalledWith("/trip/new");
+    expect(setItem).toHaveBeenCalledWith("manifest.onboarding.v1", "1");
+    vi.unstubAllGlobals();
+  });
+
+  it("goes nowhere before the last step", () => {
+    router.push.mockClear();
+    show(0);
+    button.press!();
+
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
