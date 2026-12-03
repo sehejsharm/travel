@@ -10,8 +10,8 @@ import { useReducedMotion } from "@/lib/use-motion";
  */
 const SPARKS = 14;
 
-/** Brand tokens rather than raw hues, so the burst follows light and dark like everything else. */
-const SPARK_COLOURS = ["var(--brand)", "var(--teal)", "var(--warning)"];
+/** Palette tokens rather than raw hues, so the burst follows light and dark like everything else. */
+const SPARK_COLOURS = ["var(--accent)", "var(--ok)", "var(--warning)"];
 
 export function Celebrate({ at, onDone }: { at?: { x: number; y: number }; onDone: () => void }) {
   const reduced = useReducedMotion();

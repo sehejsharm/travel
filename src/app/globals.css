@@ -2,62 +2,88 @@
 
 /* ---------------------------------------------------------------- tokens */
 /*
- * Apple's semantic layers, filled with Manifest's brand rather than Apple's
- * palette. docs/design-system.md has the full mapping and the rules every
+ * Apple's semantic layers, filled with the Sea glass palette rather than
+ * Apple's. docs/design-system.md has the full mapping and the rules every
  * screen follows; the short version:
  *
- *   accent      brand primary: filled buttons, active states, progress, focus
- *   bg          the grouped background (paper; brand ink in the dark)
+ *   accent      the primary: tap here, or this is chosen; also the focus ring
+ *   bg          the grouped background
  *   surface     cards and cells raised on it
- *   ink         labels: brand ink at 90 / 60 / 30% for primary / soft / faint
- *   line        hairlines: brand ink at 10%
+ *   ink         labels: ink, then ink-soft, then ink-faint for decoration only
+ *   line        hairlines: ink at 10%
+ *   ok          done, settled and progress, never shown by hue alone
  *   material    the frosted bars and sheets, 72-80% over a heavy blur
+ *   brand       the logo mark, and nothing else
+ *
+ * Sea glass fixes ten roles in each mode: bg, surface, ink, ink-soft, accent,
+ * accent-ink, ok, warning, critical and the focus ring (the accent). Every
+ * value under a "Derived" comment was chosen here to keep those at 7:1 (AAA)
+ * wherever they sit, and globals.test.ts checks each pairing.
  */
 :root {
-  /* The mark and decorative fills keep the bright brand copper. */
+  color-scheme: light;
+
+  /* The logo mark keeps the bright brand copper; nothing else is copper. */
   --brand: #c1793d;
 
-  --bg: #f4f6f3;
-  --bg-elevated: #ffffff;
+  --bg: #f3f7f6;
   --surface: #ffffff;
-  --surface-2: #eaeee8;
-  --surface-3: #dfe5dc;
+  /* Derived: the raised background and the fills (secondary text on surface-2 at 7.25:1). */
+  --bg-elevated: #ffffff;
+  --surface-2: #e8efed;
+  --surface-3: #dde6e3;
 
+  --ink: #0e1b1d;
+  --ink-soft: #41504e;
+  /* Derived from ink: faint, hairlines and control edges. */
   /* Faint is for placeholders, disabled controls and decoration only: at 30%
      it is not readable text. Anything a person needs to read is ink-soft. */
-  --ink: rgba(11, 17, 22, 0.9);
-  --ink-soft: rgba(11, 17, 22, 0.6);
-  --ink-faint: rgba(11, 17, 22, 0.3);
+  --ink-faint: rgba(14, 27, 29, 0.3);
 
-  --line: rgba(11, 17, 22, 0.1);
-  --line-strong: rgba(11, 17, 22, 0.2);
+  --line: rgba(14, 27, 29, 0.1);
+  --line-strong: rgba(14, 27, 29, 0.2);
   /* A control's edge: a field, a checkbox. 3:1 against every surface it sits on (WCAG 1.4.11). */
-  --field-edge: rgba(11, 17, 22, 0.48);
+  --field-edge: rgba(14, 27, 29, 0.5);
 
-  /* The deeper copper, so white text on a filled button reads at 5.2:1. */
-  --accent: #9c5e2c;
+  /* The primary, for tap here or this is chosen: white text on it reads at 7.22:1. */
+  --accent: #00625e;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(156, 94, 44, 0.12);
-  /* Copper text on a tinted fill, which the button copper only manages at 4.4:1. */
-  --accent-strong: #87501f;
+  /* Derived: a thin wash for a chosen row, and primary-hue text that stays at 7:1 on it. */
+  --accent-soft: rgba(0, 98, 94, 0.07);
+  --accent-strong: #00504c;
+  /* Derived: the highlight behind selected text, where the chosen-row wash is too faint to see (ink on it at 11.9:1). */
+  --selection: rgba(0, 98, 94, 0.2);
 
-  --teal: #2f6f62;
-  --teal-soft: rgba(47, 111, 98, 0.12);
+  /* Alias only until every use is gone; do not use. Done is ok. */
+  --teal: var(--ok);
+  --teal-soft: var(--ok-soft);
 
-  --critical: #b23b46;
-  --critical-soft: rgba(178, 59, 70, 0.11);
-  /* Amber, not copper: a warning must never read as something to tap. */
-  --warning: #7a5c00;
-  --warning-soft: rgba(122, 92, 0, 0.12);
-  --ok: #2f6f62;
-  --ok-soft: rgba(47, 111, 98, 0.11);
+  --critical: #851b24;
+  /* Amber, never the primary's colour: a warning must never read as something to tap. */
+  --warning: #5e4000;
+  --ok: #005038;
+  /* Derived: each status wash at 8%, thin enough to keep its own text at 7:1 on it. */
+  --critical-soft: rgba(133, 27, 36, 0.08);
+  --warning-soft: rgba(94, 64, 0, 0.08);
+  --ok-soft: rgba(0, 80, 56, 0.08);
 
-  --shadow-sm: 0 1px 2px rgba(11, 17, 22, 0.05);
-  --shadow-md: 0 1px 2px rgba(11, 17, 22, 0.05), 0 6px 16px -6px rgba(11, 17, 22, 0.1);
-  --shadow-lg: 0 2px 4px rgba(11, 17, 22, 0.05), 0 16px 40px -12px rgba(11, 17, 22, 0.18);
+  /* Derived: shadows in the ink's hue. */
+  --shadow-sm: 0 1px 2px rgba(14, 27, 29, 0.05);
+  --shadow-md: 0 1px 2px rgba(14, 27, 29, 0.05), 0 6px 16px -6px rgba(14, 27, 29, 0.1);
+  --shadow-lg: 0 2px 4px rgba(14, 27, 29, 0.05), 0 16px 40px -12px rgba(14, 27, 29, 0.18);
 
-  --material: rgba(244, 246, 243, 0.72);
+  /* Derived: the page and the card, see-through. */
+  --material: rgba(243, 247, 246, 0.72);
   --material-thick: rgba(255, 255, 255, 0.8);
+
+  /* Derived: a booked date's tile, solid ink with a white number (17.6:1). */
+  --booked: var(--ink);
+  --booked-ink: #ffffff;
+  --booked-edge: transparent;
+
+  /* Derived: the trip hero's OKLCH chroma at each end of its gradient (theme.ts). */
+  --hero-chroma-start: 0.13;
+  --hero-chroma-end: 0.12;
 
   /* --------------------------------------------------------- motion scale */
   /*
@@ -80,8 +106,9 @@
    * from a painted rectangle.
    */
   --edge-highlight: rgba(255, 255, 255, 0.5);
-  --edge-shadow: rgba(11, 17, 22, 0.06);
-  --lift-shadow: 0 2px 6px rgba(11, 17, 22, 0.06), 0 12px 28px -10px rgba(11, 17, 22, 0.18);
+  /* Derived: edges and lift in the ink's hue. */
+  --edge-shadow: rgba(14, 27, 29, 0.06);
+  --lift-shadow: 0 2px 6px rgba(14, 27, 29, 0.06), 0 12px 28px -10px rgba(14, 27, 29, 0.18);
 
   /* The light that sweeps across a primary button under a pointer (.shine). */
   --shine: rgba(255, 255, 255, 0.35);
@@ -89,43 +116,49 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
     --brand: #e39a5c;
 
-    --bg: #0b1116;
-    --bg-elevated: #121a20;
-    --surface: #141d24;
-    --surface-2: #1b252c;
-    --surface-3: #243038;
+    --bg: #0f1719;
+    --surface: #162124;
+    /* Derived: the raised background and the fills (secondary text on surface-2 at 7.12:1). */
+    --bg-elevated: #131c1f;
+    --surface-2: #1c292c;
+    --surface-3: #253336;
 
-    --ink: rgba(244, 246, 243, 0.9);
-    --ink-soft: rgba(244, 246, 243, 0.6);
-    --ink-faint: rgba(244, 246, 243, 0.3);
+    --ink: #e6efee;
+    --ink-soft: #a7b6b4;
+    /* Derived from ink: faint, hairlines and control edges. */
+    --ink-faint: rgba(230, 239, 238, 0.3);
 
-    --line: rgba(244, 246, 243, 0.1);
-    --line-strong: rgba(244, 246, 243, 0.2);
-    --field-edge: rgba(244, 246, 243, 0.38);
+    --line: rgba(230, 239, 238, 0.1);
+    --line-strong: rgba(230, 239, 238, 0.2);
+    --field-edge: rgba(230, 239, 238, 0.42);
 
-    --accent: #e39a5c;
-    --accent-ink: #1a1108;
-    --accent-soft: rgba(227, 154, 92, 0.14);
-    --accent-strong: #f0b87d;
+    --accent: #59b8b2;
+    --accent-ink: #06201d;
+    /* Derived: a thin wash for a chosen row, and primary-hue text that stays at 7:1 on it. */
+    --accent-soft: rgba(89, 184, 178, 0.06);
+    --accent-strong: #7dd0ca;
+    /* Derived: the highlight behind selected text, where the chosen-row wash is too faint to see (ink on it at 8.1:1). */
+    --selection: rgba(89, 184, 178, 0.28);
 
-    --teal: #59a595;
-    --teal-soft: rgba(89, 165, 149, 0.14);
-
-    --critical: #e5808a;
-    --critical-soft: rgba(229, 128, 138, 0.13);
-    --warning: #e8b84a;
-    --warning-soft: rgba(232, 184, 74, 0.13);
-    --ok: #59a595;
-    --ok-soft: rgba(89, 165, 149, 0.13);
+    --critical: #ffb2af;
+    --warning: #efbe66;
+    --ok: #77d9b0;
+    /* Derived: each status wash at 8%, thin enough to keep its own text at 7:1 on it. */
+    --critical-soft: rgba(255, 178, 175, 0.08);
+    --warning-soft: rgba(239, 190, 102, 0.08);
+    --ok-soft: rgba(119, 217, 176, 0.08);
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -8px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.35), 0 20px 48px -16px rgba(0, 0, 0, 0.65);
 
-    --material: rgba(11, 17, 22, 0.72);
-    --material-thick: rgba(20, 29, 36, 0.8);
+    /* Derived: the page and the card, see-through. */
+    --material: rgba(15, 23, 25, 0.72);
+    --material-thick: rgba(22, 33, 36, 0.8);
 
     /* The highlight has to do more work in the dark, where there is no
        ambient light to separate one panel from the next. */
@@ -133,9 +166,82 @@
     --edge-shadow: rgba(0, 0, 0, 0.5);
     --lift-shadow: 0 2px 8px rgba(0, 0, 0, 0.36), 0 16px 34px -12px rgba(0, 0, 0, 0.6);
 
-    /* Fainter over the light copper, where white at 35% washes out the dark label. */
+    /* Fainter over the light primary, where white at 35% washes out the dark label. */
     --shine: rgba(255, 255, 255, 0.2);
+
+    /* Derived: a booked date's tile, raised with an ink edge rather than a bright
+       ink block on a dark page (the number at 11.2:1). */
+    --booked: var(--surface-3);
+    --booked-ink: var(--ink);
+    --booked-edge: var(--ink);
+
+    /* Derived: softer hero colour at night, where saturated colour vibrates. */
+    --hero-chroma-start: 0.09;
+    --hero-chroma-end: 0.085;
   }
+}
+
+/*
+ * A dark choice on More (data-theme, set before paint by the script in
+ * layout.tsx) whatever the phone says: the same declarations as the block
+ * above, which globals.test.ts keeps identical. A light choice needs only
+ * the scheme, since the block above stands aside for it.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --brand: #e39a5c;
+
+  --bg: #0f1719;
+  --surface: #162124;
+  --bg-elevated: #131c1f;
+  --surface-2: #1c292c;
+  --surface-3: #253336;
+
+  --ink: #e6efee;
+  --ink-soft: #a7b6b4;
+  --ink-faint: rgba(230, 239, 238, 0.3);
+
+  --line: rgba(230, 239, 238, 0.1);
+  --line-strong: rgba(230, 239, 238, 0.2);
+  --field-edge: rgba(230, 239, 238, 0.42);
+
+  --accent: #59b8b2;
+  --accent-ink: #06201d;
+  --accent-soft: rgba(89, 184, 178, 0.06);
+  --accent-strong: #7dd0ca;
+  --selection: rgba(89, 184, 178, 0.28);
+
+  --critical: #ffb2af;
+  --warning: #efbe66;
+  --ok: #77d9b0;
+  --critical-soft: rgba(255, 178, 175, 0.08);
+  --warning-soft: rgba(239, 190, 102, 0.08);
+  --ok-soft: rgba(119, 217, 176, 0.08);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -8px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.35), 0 20px 48px -16px rgba(0, 0, 0, 0.65);
+
+  --material: rgba(15, 23, 25, 0.72);
+  --material-thick: rgba(22, 33, 36, 0.8);
+
+  --edge-highlight: rgba(255, 255, 255, 0.07);
+  --edge-shadow: rgba(0, 0, 0, 0.5);
+  --lift-shadow: 0 2px 8px rgba(0, 0, 0, 0.36), 0 16px 34px -12px rgba(0, 0, 0, 0.6);
+
+  --shine: rgba(255, 255, 255, 0.2);
+
+  --booked: var(--surface-3);
+  --booked-ink: var(--ink);
+  --booked-edge: var(--ink);
+
+  --hero-chroma-start: 0.09;
+  --hero-chroma-end: 0.085;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @theme inline {
@@ -163,6 +269,9 @@
   --color-warning-soft: var(--warning-soft);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
+  --color-booked: var(--booked);
+  --color-booked-ink: var(--booked-ink);
+  --color-booked-edge: var(--booked-edge);
   --color-material: var(--material);
 
   --shadow-card: var(--shadow-md);
@@ -279,6 +388,9 @@ html {
   /* The browser's own surfaces take the palette too, and switch with it. */
   scrollbar-color: var(--line-strong) transparent;
   caret-color: var(--accent);
+  /* A safety net: nothing too wide can slide the page sideways. Clip, not
+     hidden, so the sticky bars keep sticking. */
+  overflow-x: clip;
 }
 
 body {
@@ -288,10 +400,11 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: var(--selection);
 }
 
 /* Layered, so a control's own rounded-* corners shape its ring; anything
@@ -301,6 +414,12 @@ body {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 6px;
+  }
+
+  /* On a coloured hero (the trip hero, the first-run card, the cover preview)
+     the primary ring would sink into the gradient, so it is white there. */
+  .hero-surface :focus-visible {
+    outline-color: white;
   }
 
   /* Balanced, so a heading on a phone never ends on one stranded word. */
@@ -313,6 +432,42 @@ body {
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Status shapes, so a status never rests on hue alone: a stop for a blocker,
+ * a triangle for a warning, a tick for done, drawn before the text and the
+ * same drawings as LineIcon's stop, warning and tick. The shape is filled with
+ * currentColor; where the text itself is ink, colour the shape with
+ * before:text-warning and the like. Layered, so a utility can still take over.
+ */
+@layer components {
+  .status-critical::before,
+  .status-warning::before,
+  .status-ok::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.25em;
+    vertical-align: -0.125em;
+    background-color: currentColor;
+    -webkit-mask: var(--status-shape) center / contain no-repeat;
+    mask: var(--status-shape) center / contain no-repeat;
+  }
+
+  .status-critical {
+    --status-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 3.5h7l5 5v7l-5 5h-7l-5-5v-7z'/%3E%3Cpath d='M8.5 12h7'/%3E%3C/svg%3E");
+  }
+
+  .status-warning {
+    --status-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.5 20.5 19.5h-17z'/%3E%3Cpath d='M12 10v3.5M12 16.5h.01'/%3E%3C/svg%3E");
+  }
+
+  .status-ok {
+    --status-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5 9.5-10'/%3E%3C/svg%3E");
+  }
 }
 
 /*

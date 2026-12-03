@@ -16,13 +16,16 @@ const named: IconName[] = [
   ...DIVERT_INTERESTS.map((interest) => interest.icon),
 ];
 
+/** The status shapes and the bin, which no data names: screens draw them directly. */
+const shapes: IconName[] = ["stop", "warning", "tick", "bin"];
+
 describe("the line icons", () => {
-  it("have a drawing for every icon the interests, the trip purposes and Divert name", () => {
-    for (const name of named) expect(draw(name)).toMatch(/<(?:path|rect|circle|ellipse)\b/);
+  it("have a drawing for every icon the interests, the trip purposes and Divert name, and the status shapes", () => {
+    for (const name of [...named, ...shapes]) expect(draw(name)).toMatch(/<(?:path|rect|circle|ellipse)\b/);
   });
 
   it("are hidden line drawings in the text's colour: a 24 box, a 1.7 stroke, round ends, no fill, no text", () => {
-    for (const name of named) {
+    for (const name of [...named, ...shapes]) {
       const svg = draw(name);
 
       expect(svg).toMatch(/^<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">/);

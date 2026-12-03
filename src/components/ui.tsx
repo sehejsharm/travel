@@ -53,8 +53,8 @@ export function ScreenHeader({
   return (
     <header className="mb-6">
       {back && <BackControl {...back} />}
-      <p className="flex items-center gap-2 text-caption uppercase text-accent-strong">
-        <span aria-hidden="true" className="h-px w-4 bg-accent" />
+      <p className="flex items-center gap-2 text-caption uppercase text-ink-soft">
+        <span aria-hidden="true" className="h-px w-4 bg-line" />
         {eyebrow}
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
@@ -124,12 +124,17 @@ export function SectionTitle({
   );
 }
 
+/*
+ * Accent is an outline, for the chosen option only, drawn as an inset ring so
+ * the chip stays the size of its neighbours. Each status tone draws its shape
+ * before the words (globals.css), so none rests on hue alone.
+ */
 const TONES = {
   neutral: "bg-surface-2 text-ink-soft",
-  accent: "bg-accent-soft text-accent-strong",
-  ok: "bg-ok-soft text-ok",
-  warning: "bg-warning-soft text-warning",
-  critical: "bg-critical-soft text-critical",
+  accent: "ring-1 ring-inset ring-accent text-accent-strong",
+  ok: "bg-ok-soft text-ok status-ok",
+  warning: "bg-warning-soft text-warning status-warning",
+  critical: "bg-critical-soft text-critical status-critical",
 } as const;
 
 export type Tone = keyof typeof TONES;

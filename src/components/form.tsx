@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, useId, type ReactNode } from "react";
 import {
   BORDERLESS_BUTTON_CLASSES,
   DESTRUCTIVE_BUTTON_CLASSES,
@@ -15,6 +15,13 @@ import {
  * server components can share them.
  */
 
+/**
+ * A label over its control, with a hint or an error under it. The hint and
+ * the error sit outside the <label>, so they are not read out as part of the
+ * control's name, and describe it instead (aria-describedby on the one child).
+ * TextInput, TextArea, Select and Segmented pass that on to their control; any
+ * other child must forward aria-describedby to its control too.
+ */
 export function Field({
   label,
   hint,
@@ -34,16 +41,34 @@ export function Field({
   children: ReactNode;
 }) {
   const Tag = group ? "div" : "label";
+  const messageId = useId();
+  const message = error || hint;
+  // Always the same wrapper, so the control is not remounted (and does not
+  // lose focus) when an error appears or clears.
+  const control =
+    message && isValidElement<{ "aria-describedby"?: string }>(children)
+      ? cloneElement(children, {
+          "aria-describedby": [children.props["aria-describedby"], messageId].filter(Boolean).join(" "),
+        })
+      : children;
   return (
-    <Tag className="flex flex-col gap-2">
-      <span className="text-footnote font-medium text-ink-soft">{label}</span>
-      {children}
+    <div className="flex flex-col gap-2">
+      <Tag className="flex flex-col gap-2">
+        <span className="text-footnote font-medium text-ink-soft">{label}</span>
+        {control}
+      </Tag>
       {error ? (
-        <span className="text-caption text-critical">{error}</span>
+        <span id={messageId} className="text-caption text-critical status-critical">
+          {error}
+        </span>
       ) : (
-        hint && <span className="text-caption text-ink-soft">{hint}</span>
+        hint && (
+          <span id={messageId} className="text-caption text-ink-soft">
+            {hint}
+          </span>
+        )
       )}
-    </Tag>
+    </div>
   );
 }
 
@@ -60,23 +85,31 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 }
 
 /**
- * Apple's segmented control: a pill track tinted with the brand, and the
- * chosen segment raised on it as a solid, shadowed pill. The track is 44px
- * tall, and each segment's hit area fills it.
+ * Apple's segmented control: a pill track in the neutral fill (a tinted track
+ * would read as an action), and the chosen segment raised on it as a solid,
+ * shadowed pill. The track is 44px tall, and each segment's hit area fills it.
  */
 export function Segmented<T extends string>({
   value,
   options,
   onChange,
   label,
+  "aria-describedby": describedBy,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
   label: string;
+  /** A hint or error for the whole group, from Field. */
+  "aria-describedby"?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full bg-accent/8 p-1">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      aria-describedby={describedBy}
+      className="flex gap-1 rounded-full bg-surface-2 p-1"
+    >
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -98,7 +131,7 @@ export function Segmented<T extends string>({
   );
 }
 
-/** The one action a screen is for: filled with the brand, full width. */
+/** The one action a screen is for: filled with the primary, full width. */
 export function PrimaryButton({
   children,
   ...props
@@ -113,7 +146,7 @@ export function PrimaryButton({
   );
 }
 
-/** A supporting action: a translucent wash of the brand under brand-tinted text. */
+/** A supporting action: a translucent wash of the primary under primary-tinted text. */
 export function SecondaryButton({
   children,
   ...props
@@ -151,7 +184,7 @@ export function RemoveButton({
   );
 }
 
-/** A quiet action: brand-tinted text only, with a wash under a pointer. */
+/** A quiet action: primary-tinted text only, with a wash under a pointer. */
 export function BorderlessButton({
   children,
   ...props

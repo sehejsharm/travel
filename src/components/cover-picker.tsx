@@ -1,6 +1,6 @@
 "use client";
 
-import { flagEmoji, heroGradient, hueGradient } from "@/lib/theme";
+import { flagEmoji, heroGradient, hueGradient, pickedHue } from "@/lib/theme";
 
 /**
  * The hero, previewed while you are still filling in the form, with a few
@@ -8,10 +8,10 @@ import { flagEmoji, heroGradient, hueGradient } from "@/lib/theme";
  * overrides it, so a trip still looks like somewhere without anyone choosing.
  */
 export const ACCENT_CHOICES: { hue: number; label: string }[] = [
-  { hue: 18, label: "Clay" },
+  { hue: 45, label: "Clay" },
   { hue: 96, label: "Olive" },
   { hue: 198, label: "Harbour" },
-  { hue: 330, label: "Plum" },
+  { hue: 315, label: "Plum" },
 ];
 
 export function CoverPicker({
@@ -30,26 +30,28 @@ export function CoverPicker({
   onChange: (hue?: number) => void;
 }) {
   const background = accentHue === undefined ? heroGradient(seed) : hueGradient(accentHue);
+  // A trip saved with the old Clay or Plum still shows that swatch as chosen.
+  const picked = accentHue === undefined ? undefined : pickedHue(accentHue);
 
   return (
     <div className="flex flex-col gap-3">
       {/* rounded-card, not the hero's rounded-container: it sits inside a card and
           must not be rounder than the card around it. */}
       <div
-        className="relative isolate overflow-hidden rounded-card p-4 text-white shadow-card"
+        className="hero-surface relative isolate overflow-hidden rounded-card p-4 text-white shadow-card"
         style={{ backgroundImage: background }}
       >
         <div className="relative">
           {/* The same label the trip hero carries over its title. */}
-          <p className="text-footnote font-medium text-white/80">Preview</p>
+          <p className="text-footnote font-medium text-white">Preview</p>
           <p className="mt-1 text-title-2">{name || "Your trip"}</p>
-          <p className="mt-1 text-footnote text-white/80">{dates}</p>
+          <p className="mt-1 text-footnote text-white">{dates}</p>
           {countries.length > 0 && (
             <p className="mt-2 flex flex-wrap gap-1">
               {countries.map((code) => (
                 <span
                   key={code}
-                  className="rounded-badge border border-white/20 bg-white/10 px-2 py-1 text-caption"
+                  className="rounded-badge border border-white/20 bg-black/10 px-2 py-1 text-caption"
                 >
                   {flagEmoji(code)} {code}
                 </span>
@@ -79,10 +81,10 @@ export function CoverPicker({
             key={choice.hue}
             type="button"
             onClick={() => onChange(choice.hue)}
-            aria-pressed={accentHue === choice.hue}
+            aria-pressed={picked === choice.hue}
             aria-label={choice.label}
             className={`press tap h-8 w-8 rounded-full border-2 ${
-              accentHue === choice.hue ? "border-accent" : "border-transparent"
+              picked === choice.hue ? "border-accent" : "border-transparent"
             }`}
             style={{ backgroundImage: hueGradient(choice.hue) }}
           />

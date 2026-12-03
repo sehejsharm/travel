@@ -27,6 +27,13 @@ const GLYPHS: Record<IconName, ReactNode> = {
       <path d="M6 11.5v6M18 11.5v6M8.5 11.5V15h7v-3.5" />
     </>
   ),
+  bin: (
+    <>
+      <path d="M4.5 7h15" />
+      <path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7" />
+      <path d="m6.5 7 .9 12a1.5 1.5 0 0 0 1.5 1.5h6.2a1.5 1.5 0 0 0 1.5-1.5l.9-12M10 11v5.5M14 11v5.5" />
+    </>
+  ),
   bolt: <path d="M13 3.5 5 13.5h6.5l-1 7 8.5-10h-6.5z" />,
   bowl: (
     <>
@@ -182,6 +189,15 @@ const GLYPHS: Record<IconName, ReactNode> = {
     </>
   ),
   signal: <path d="M5 18.5V16M9.5 18.5V13M14 18.5v-9M18.5 18.5v-13" />,
+  // stop, tick and warning are the status shapes: the same drawings as
+  // .status-critical, .status-ok and .status-warning in globals.css, which
+  // globals.test.ts keeps in step.
+  stop: (
+    <>
+      <path d="M8.5 3.5h7l5 5v7l-5 5h-7l-5-5v-7z" />
+      <path d="M8.5 12h7" />
+    </>
+  ),
   suitcase: (
     <>
       <rect x="6" y="7.5" width="12" height="12" rx="2" />
@@ -201,6 +217,7 @@ const GLYPHS: Record<IconName, ReactNode> = {
       <path d="M3 19.5h18M9.5 19.5l2.5-5 2.5 5" />
     </>
   ),
+  tick: <path d="M5 12.5l4.5 4.5 9.5-10" />,
   ticket: (
     <>
       <path d="M5 7h14a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 0 0 3v2a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-2a1.5 1.5 0 0 0 0-3v-2A1.5 1.5 0 0 1 5 7z" />
@@ -212,6 +229,12 @@ const GLYPHS: Record<IconName, ReactNode> = {
       <rect x="6" y="3.5" width="12" height="13.5" rx="3" />
       <path d="M6 10h12M9 13.5h.01M15 13.5h.01" />
       <path d="M8.5 17 7 20.5M15.5 17l1.5 3.5" />
+    </>
+  ),
+  warning: (
+    <>
+      <path d="M12 4.5 20.5 19.5h-17z" />
+      <path d="M12 10v3.5M12 16.5h.01" />
     </>
   ),
   waves: (
