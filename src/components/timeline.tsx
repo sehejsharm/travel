@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { Flag, Trip, TripItem } from "@/lib/domain/types";
 import { formatMinutes } from "@/lib/divert/format";
 import { estimateTravel } from "@/lib/geo";
+import { bookingIcon } from "@/lib/icons";
 import { directionsUrl } from "@/lib/maps";
 import { formatDay, formatTime, localDateKey, minutesBetween, rollUpBudget } from "@/lib/rules";
 import { getCountry } from "@/lib/reference/countries";
@@ -12,6 +13,8 @@ import type { HolidayKind } from "@/lib/reference/holidays";
 import { activeTrip } from "@/lib/store/state";
 import { useAppState, useHolidaysVersion } from "@/lib/store/use-store";
 import { holidayTone, KIND_LABELS, tripCalendar, type CalendarMark } from "@/lib/trip-calendar";
+import { DateTile } from "./date-tile";
+import { LineIcon } from "./line-icon";
 import { BORDERLESS_BUTTON_CLASSES } from "./styles";
 import { Card, Chip } from "./ui";
 
@@ -53,11 +56,6 @@ function dayLabel(trip: Trip | undefined, day: string, index: number): string {
   if (day > trip.endDate.slice(0, 10)) return "After the trip";
   return `Day ${Math.round((Date.parse(day) - Date.parse(start)) / 86_400_000) + 1}`;
 }
-
-const KIND_TONE: Record<string, string> = {
-  flight: "text-accent-strong",
-  lodging: "text-teal",
-};
 
 /**
  * What a flagged row's chip says, by the check that raised the flag (its id up
@@ -146,15 +144,13 @@ export function Timeline({
                       className="press flex w-full gap-3 px-4 py-3 text-left hover:bg-surface-2"
                     >
                       <span className="w-11 shrink-0 pt-1 text-right text-footnote text-ink-soft tabular">
-                        {formatTime(item.startsAt!) || "—"}
+                        {formatTime(item.startsAt!) || <span className="sr-only">No time set</span>}
                       </span>
 
-                      <span className="flex flex-col items-center pt-2">
-                        <span
-                          className={`h-2 w-2 rounded-full bg-current ${
-                            KIND_TONE[item.bookingKind ?? ""] ?? "text-ink-faint"
-                          }`}
-                        />
+                      <span className="flex w-4 shrink-0 flex-col items-center pt-1">
+                        {item.category === "booking" && (
+                          <LineIcon name={bookingIcon(item.bookingKind)} size={16} className="text-ink-soft" />
+                        )}
                       </span>
 
                       <span className="min-w-0 flex-1">
@@ -206,14 +202,14 @@ function calendarFor(trip: Trip, items: TripItem[], holidayVersion: number) {
 
 /**
  * The chip's tone (holidayTone) sets a day off apart in amber. The dot says
- * the rest: amber in outline for a day off for some, the brand's colour for a
+ * the rest: amber in outline for a day off for some, secondary grey for a
  * festival, faint for an observance, which changes nothing.
  */
 const MARK_DOT: Record<HolidayKind, string> = {
   public: "bg-warning",
   bank: "bg-warning",
   optional: "border border-warning",
-  festival: "bg-brand",
+  festival: "bg-ink-soft",
   observance: "bg-ink-faint",
 };
 
@@ -236,7 +232,7 @@ function DayMarks({
         <li key={`${mark.countryCode}|${mark.name}`} className="flex gap-3 px-4 py-3">
           <span className="w-11 shrink-0 pt-1 text-right text-caption text-ink-soft">All day</span>
 
-          <span className="flex flex-col items-center pt-2" aria-hidden="true">
+          <span className="flex w-4 shrink-0 flex-col items-center pt-2" aria-hidden="true">
             <span className={`h-2 w-2 rounded-full ${MARK_DOT[mark.kind]}`} />
           </span>
 
@@ -282,7 +278,7 @@ function Hop({ from, to, flags }: { from: TripItem; to?: TripItem; flags: Flag[]
     const short = flags.some((flag) => flag.id === `layover:${from.id}:${to.id}`);
     return (
       <div className={HOP_CLASSES}>
-        <span className={`text-caption tabular ${short ? "text-warning" : "text-ink-soft"}`}>
+        <span className={`text-caption tabular ${short ? "text-warning status-warning" : "text-ink-soft"}`}>
           {formatMinutes(minutesBetween(from.endsAt, to.startsAt!))} at {start.airport}
         </span>
       </div>
@@ -337,14 +333,14 @@ function DayHeader({
     0,
   );
   const areas = [...new Set(items.map((item) => item.place?.city ?? item.place?.name).filter(Boolean))];
-  const [weekday, ...rest] = formatDay(`${day}T12:00:00Z`).split(" ");
+  const [, ...rest] = formatDay(`${day}T12:00:00Z`).split(" ");
+  // The day's first booking sets the tile apart and leads the line under it.
+  const booking = items.find((item) => item.category === "booking");
+  const bookedAt = booking && formatTime(booking.startsAt!);
 
   return (
     <div className="mb-2 flex items-center gap-3 px-1">
-      <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-control border border-line bg-surface shadow-card">
-        <span className="text-caption-2 text-ink-soft">{weekday.replace(",", "")}</span>
-        <span className="text-headline tabular">{day.slice(8)}</span>
-      </div>
+      <DateTile day={day} booked={Boolean(booking)} />
 
       <div className="min-w-0 flex-1">
         <h3 className="text-headline">
@@ -354,7 +350,11 @@ function DayHeader({
           </span>
         </h3>
         <p className="truncate text-footnote text-ink-soft tabular">
+          {booking && (
+            <LineIcon name={bookingIcon(booking.bookingKind)} size={16} className="mr-1 inline-block align-middle" />
+          )}
           {[
+            booking && (bookedAt ? `Booked ${bookedAt}` : "Booked"),
             items.length === 0
               ? "Nothing planned"
               : `${items.length} stop${items.length === 1 ? "" : "s"}`,

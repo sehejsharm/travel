@@ -32,19 +32,54 @@ describe("the budget card", () => {
     expect(html).toContain("₹52,012.75 over");
   });
 
-  it("marks the plan on the bar and draws the spend past it as critical", () => {
+  it("marks the plan on the bar and draws the spend past it in amber, not red", () => {
     const html = render(rollup);
 
     // Booked fills the bar up to the plan, and the overspend runs from there.
-    expect(html).toMatch(/class="origin-left bg-teal[^"]*" style="width:74\.25/);
-    expect(html).toMatch(/class="origin-left bg-critical[^"]*" style="width:25\.74/);
+    expect(html).toMatch(/class="origin-left bg-ok[^"]*" style="width:74\.25/);
+    expect(html).toMatch(/class="origin-left bg-warning[^"]*" style="width:25\.74/);
     expect(html).toMatch(/bg-ink" style="left:74\.25/);
+    expect(html).not.toContain("critical");
+  });
+
+  it("keeps the total in ink and says over in the warning chip", () => {
+    const html = render(rollup);
+
+    expect(html).toContain('<p class="mt-1 text-title-1 tabular">₹202,012.75</p>');
+    expect(html).toMatch(/bg-warning-soft text-warning[^>]*>₹52,012.75 over</);
   });
 
   it("draws neither under the plan", () => {
     const html = render({ ...rollup, target: 250000 });
 
-    expect(html).not.toContain("bg-critical ");
+    expect(html).not.toContain("bg-warning");
     expect(html).not.toContain("bg-ink");
+  });
+
+  it("stripes the estimate and leaves real gaps, the rest of the plan a part of its own", () => {
+    const html = render({ ...rollup, target: 250000 });
+
+    // The track itself has no colour, so the 2px gaps are empty space.
+    expect(html).toMatch(/<div class="relative mt-4 flex h-2 gap-0\.5 overflow-hidden rounded-full">/);
+    expect(html).toMatch(/class="origin-left bg-ok[^"]*" style="width:77\.51/);
+    expect(html).toMatch(
+      /style="width:3\.29[^"]*;background-image:repeating-linear-gradient\(135deg, var\(--ink-soft\) 0 2px, transparent 2px 5px\)"/,
+    );
+    expect(html).toMatch(/<div class="bg-surface-2" style="width:19\.19/);
+    expect(html).not.toContain("bg-accent");
+    // The legend names the parts in words, booked in the colour of done.
+    expect(html).toContain('<span class="text-ok">booked</span>');
+    expect(html).toContain('<span class="text-ink-soft">estimated</span>');
+  });
+
+  it("leaves out a part with nothing in it, so no gap doubles up", () => {
+    const html = render(rollup);
+
+    // Over the plan, the estimate and the rest of the plan are both empty.
+    expect(html).not.toContain("repeating-linear-gradient");
+    expect(html).not.toContain("bg-surface-2");
+    expect(render({ ...rollup, planned: 0, actual: 0, total: 0, target: undefined })).toMatch(
+      /<div class="bg-surface-2" style="width:100%"><\/div><\/div>/,
+    );
   });
 });

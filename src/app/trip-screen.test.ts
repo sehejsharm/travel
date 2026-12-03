@@ -107,6 +107,11 @@ function item(id: string, title: string, startsAt?: string): TripItem {
   };
 }
 
+/** The Next up section's markup, from its title to the timeline's. */
+function nextUp(html: string): string {
+  return html.slice(html.indexOf(">Next up<"), html.indexOf(">Timeline<"));
+}
+
 const critical: Flag = {
   id: "f1",
   severity: "critical",
@@ -144,6 +149,46 @@ describe("the trip screen's composition", () => {
     const at = order.map((text) => html.indexOf(text));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it("dates Next up with the date tile, not a coloured chip, and keeps the time", () => {
+    const html = nextUp(show(trip, [item("i1", "Cellar tour", "2026-09-02T11:00:00+02:00")]));
+
+    expect(html).toMatch(/<div class="flex h-11 w-11[^"]*bg-surface"><span[^>]*>Wed<\/span><span[^>]*>02<\/span><\/div>/);
+    expect(html).toContain(">11:00</span>");
+    // The tile has no month, so the day and month sit beside it in plain text.
+    expect(html).toMatch(/>2 Sept?</);
+    expect(html).not.toContain("accent-strong");
+  });
+
+  it("draws the Next up tile as booked when it is a booking, and says so in words", () => {
+    const flight = { ...item("i1", "AI142 DEL to HND", "2026-09-02T19:55:00+05:30"), category: "booking" as const };
+    const html = nextUp(show(trip, [flight]));
+
+    expect(html).toMatch(/class="[^"]*bg-booked[^"]*"><span[^>]*>Wed</);
+    expect(html).toContain(">Booked 19:55</span>");
+    expect(nextUp(show(trip, [{ ...flight, startsAt: "2026-09-02" }]))).toContain(">Booked</span>");
+  });
+
+  it("makes the Next up title the button, its tap area stretched over the card", () => {
+    const html = nextUp(show(trip, [item("i1", "Cellar tour", "2026-09-02T11:00:00+02:00")]));
+
+    expect(html).toMatch(
+      /<h3 class="mt-3 text-title-2"><button type="button" class="[^"]*after:absolute after:inset-0[^"]*">Cellar tour<\/button><\/h3>/,
+    );
+    // One button, and the card it covers is a plain box that lifts and takes the ring.
+    expect(html.match(/<button/g)).toHaveLength(1);
+    const card = html.match(/<div class="([^"]*)">/)![1].split(" ");
+    expect(card).toEqual(expect.arrayContaining(["relative", "liftable", "has-[:focus-visible]:outline-2"]));
+  });
+
+  it("offers Schedule as tappable text with a chevron, not as a chip", () => {
+    const html = show(trip, [item("i2", "Olive mill")]);
+    const schedule = html.match(/<span class="([^"]*)">Schedule<span aria-hidden="true">›<\/span><\/span>/);
+
+    expect(schedule).not.toBeNull();
+    expect(schedule![1]).toContain("text-accent-strong");
+    expect(schedule![1]).not.toMatch(/rounded-badge|bg-accent|border-accent/);
   });
 
   it("links to the full list of ideas without an arrow glued to the label", () => {

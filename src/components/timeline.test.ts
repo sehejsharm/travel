@@ -2,7 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Flag, PlaceRef, Trip, TripItem } from "@/lib/domain/types";
+import type { IconName } from "@/lib/icons";
 import { primeHolidays, type HolidayKind } from "@/lib/reference/holidays";
+import { LineIcon } from "./line-icon";
 import { Timeline } from "./timeline";
 
 /*
@@ -97,6 +99,14 @@ describe("the timeline's days", () => {
     expect(html).toMatch(/bg-surface-2 text-ink-soft[^>]*>Festival</);
   });
 
+  it("dots a festival in grey, not in the brand's colour", () => {
+    const html = render([item({ startsAt: "2026-06-02T10:00:00+02:00" })]);
+
+    expect(html).toContain("Rose Fair");
+    expect(html).toContain("h-2 w-2 rounded-full bg-ink-soft");
+    expect(html).not.toContain("bg-brand");
+  });
+
   it("marks a trip at home with the home country's days off", () => {
     const home = { ...trip, homeCountry: "XT", destinationCountries: ["XT"] };
     expect(headings(render([], home))).toEqual(["Day 4", "Day 5"]);
@@ -106,6 +116,87 @@ describe("the timeline's days", () => {
 function flag(id: string, severity: Flag["severity"], itemIds: string[]): Flag {
   return { id, severity, category: "conflict", title: `Flag ${id}`, detail: "", itemIds };
 }
+
+/** A line icon's drawing, to find it in the markup whatever its size and classes. */
+function glyph(name: IconName): string {
+  return renderToStaticMarkup(createElement(LineIcon, { name })).match(/<g[^>]*>(.*)<\/g>/)![1];
+}
+
+/** The line under each day's heading, in order. */
+function metaLines(html: string): string[] {
+  return [...html.matchAll(/<p class="truncate[^"]*">(.*?)<\/p>/g)].map((match) => match[1]);
+}
+
+describe("a day with a booking", () => {
+  const flight = item({
+    id: "f",
+    title: "AI142 DEL → HND",
+    category: "booking",
+    bookingKind: "flight",
+    startsAt: "2026-06-02T19:55:00+05:30",
+  });
+  const walk = item({ id: "w", title: "Harbour walk", startsAt: "2026-06-06T10:00:00+02:00" });
+
+  it("gets the solid date tile, and its line leads with the booking's icon and time", () => {
+    const html = render([flight, walk]);
+    const [booked, plain] = metaLines(html).filter((line) => line.includes("stop"));
+
+    expect(count(html, "bg-booked")).toBe(1);
+    expect(html.indexOf("bg-booked")).toBeLessThan(html.indexOf("Day 2"));
+    expect(booked).toContain(glyph("plane"));
+    expect(booked).toMatch(/<\/svg>Booked 19:55 · 1 stop$/);
+    expect(plain).toBe("1 stop");
+  });
+
+  it("says Booked without a time when the booking has none", () => {
+    const stay = { ...flight, bookingKind: "lodging" as const, startsAt: "2026-06-02" };
+    const [line] = metaLines(render([stay])).filter((text) => text.includes("stop"));
+
+    expect(line).toContain(glyph("houses"));
+    expect(line).toMatch(/<\/svg>Booked · 1 stop$/);
+  });
+
+  it("shows a kind with no icon of its own as the suitcase, as the map does, since the ticket means an activity", () => {
+    const car = { ...flight, bookingKind: "car" as const };
+    const [line] = metaLines(render([car])).filter((text) => text.includes("stop"));
+
+    expect(line).toContain(glyph("suitcase"));
+    expect(line).not.toContain(glyph("ticket"));
+  });
+
+  it("shows a booking's kind as an icon in the row, and no coloured dot on any row", () => {
+    const stay = item({
+      id: "s",
+      title: "Hotel",
+      category: "booking",
+      bookingKind: "lodging",
+      startsAt: "2026-06-06T15:00:00+02:00",
+    });
+    const html = render([flight, stay, walk]);
+    const row = (title: string) =>
+      [...html.matchAll(/<button type="button"[^>]*>(.*?)<\/button>/g)]
+        .map((match) => match[1])
+        .find((text) => text.includes(title))!;
+
+    expect(row("AI142")).toMatch(/<svg[^>]*class="text-ink-soft">/);
+    expect(row("AI142")).toContain(glyph("plane"));
+    expect(row("Hotel")).toMatch(/<svg[^>]*class="text-ink-soft">/);
+    expect(row("Hotel")).toContain(glyph("houses"));
+    // An activity keeps the column, empty.
+    expect(row("Harbour walk")).not.toContain("<svg");
+    expect(html).not.toMatch(/h-2 w-2 rounded-full[^"]*text-(?:accent-strong|teal)/);
+    expect(html).not.toContain("bg-current");
+  });
+});
+
+describe("a row with no time", () => {
+  it("leaves the time empty on screen and says so to a screen reader", () => {
+    const html = render([item({ title: "Market", startsAt: "2026-06-02" })]);
+
+    expect(html).toContain('<span class="sr-only">No time set</span>');
+    expect(html).not.toContain("—");
+  });
+});
 
 describe("a day's spend", () => {
   it("is totalled in the budget's currency, not in dollars", () => {
@@ -179,6 +270,7 @@ describe("the hop between two stops", () => {
     const html = show([inbound, onward]);
 
     expect(html).toMatch(/text-ink-soft[^>]*>45 min at BKK</);
+    expect(html).not.toMatch(/status-warning[^>]*>45 min at BKK</);
     expect(html).not.toContain("fly ·");
     expect(html).not.toContain("Directions");
   });
@@ -186,7 +278,8 @@ describe("the hop between two stops", () => {
   it("shows a connection the layover check calls short in the warning tone", () => {
     const html = show([inbound, onward], trip, [flag("layover:in:out", "critical", ["in", "out"])]);
 
-    expect(html).toMatch(/text-warning[^>]*>45 min at BKK</);
+    // With the warning's triangle, so it does not rest on amber alone.
+    expect(html).toMatch(/text-warning status-warning[^>]*>45 min at BKK</);
   });
 
   it("starts after a flight at the airport it lands at", () => {
