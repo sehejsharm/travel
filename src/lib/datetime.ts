@@ -71,3 +71,24 @@ export function clockAt(instant: Date, offset: string): string {
 export function dateAt(instant: Date, offset: string): string {
   return wallReading(instant, offset).date;
 }
+
+/** "1 Aug 2026": a YYYY-MM-DD date in words, read as written rather than shifted into the device's zone. */
+export function formatCalendarDate(iso: string): string {
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** "about 4 months ago": an age in days, as roughly as a person would say it. */
+export function roughAge(days: number): string {
+  if (days < 1) return "today";
+  if (days < 2) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `about ${Math.round(days / 7)} weeks ago`;
+  if (days < 365) return `about ${Math.round(days / (365 / 12))} months ago`;
+  const years = Math.round(days / 365);
+  return `about ${years} ${years === 1 ? "year" : "years"} ago`;
+}

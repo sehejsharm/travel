@@ -1,22 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { Checklist } from "@/components/checklist";
+import { Disclosure } from "@/components/disclosure";
 import { PrimaryButton } from "@/components/form";
+import { ItemEditor } from "@/components/item-editor";
 import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
 import { Offers } from "@/components/offers";
 import { ReferenceFreshness } from "@/components/reference-freshness";
 import { FlagCard, SeveritySummary, severityLabel } from "@/components/flag-card";
-import { EmptyState, ScreenHeader, ScreenSkeleton, SectionTitle } from "@/components/ui";
-import type { FlagSeverity } from "@/lib/domain/types";
+import { Card, EmptyState, ScreenHeader, ScreenSkeleton, SectionTitle } from "@/components/ui";
+import type { Flag, FlagSeverity, TripItem } from "@/lib/domain/types";
 import { offersFor } from "@/lib/partners";
 import { readiness, settledFlagIds } from "@/lib/readiness";
 import { useTripView } from "@/lib/store/use-store";
 
 const FILTERS: { value: FlagSeverity | "all"; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "critical", label: "Fix first" },
+  { value: "critical", label: "Fix before you fly" },
   { value: "warning", label: "Worth a look" },
   { value: "info", label: "Good to know" },
 ];
@@ -24,11 +27,31 @@ const FILTERS: { value: FlagSeverity | "all"; label: string }[] = [
 const SEVERITIES: FlagSeverity[] = ["critical", "warning", "info"];
 
 export default function ChecksScreen() {
+  // Next needs a boundary round a prerendered screen that reads the address.
+  return (
+    <Suspense fallback={<ScreenSkeleton variant="checks" />}>
+      <ChecksScreenInner />
+    </Suspense>
+  );
+}
+
+function ChecksScreenInner() {
   const { trip, items, checklist, flags, hydrated } = useTripView();
-  const [filter, setFilter] = useState<FlagSeverity | "all">("all");
+  const requested = useSearchParams().get("filter");
+  const [filter, setFilter] = useState<FlagSeverity | "all">(
+    SEVERITIES.find((severity) => severity === requested) ?? "all",
+  );
   // The findings rise in once, as the screen opens. A filter tap swaps rows in
   // place: replaying the cascade on every tap would be motion performing.
   const [filtered, setFiltered] = useState(false);
+  const [editing, setEditing] = useState<TripItem | null>(null);
+
+  // Written to the address as well, so a reload or a bookmark keeps it.
+  const choose = (value: FlagSeverity | "all") => {
+    setFilter(value);
+    setFiltered(true);
+    window.history.replaceState(null, "", value === "all" ? "/checks" : `?filter=${value}`);
+  };
 
   if (!hydrated) return <ScreenSkeleton variant="checks" />;
   if (!trip) {
@@ -66,12 +89,40 @@ export default function ChecksScreen() {
   const offers = offersFor(trip, items);
   const tasks = checklist.filter((entry) => entry.kind === "task");
   const packing = checklist.filter((entry) => entry.kind === "packing");
+  // Each finding carries the task it raised, so the two are one row rather than
+  // the same problem twice. The store keeps no flag id on a generated task, so
+  // the title is what matches, as it is for readiness.
+  const taskFor = new Map(
+    flags.map((flag) => [
+      flag.id,
+      tasks.find((task) => task.sourceFlagId === flag.id || task.label === flag.title),
+    ]),
+  );
+  const linked = new Set([...taskFor.values()].map((task) => task?.id));
+  const ownTasks = tasks.filter((task) => !linked.has(task.id));
+
+  const findings = (group: Flag[], stagger: boolean) => (
+    <ul className={`${stagger ? "stagger " : ""}divide-y divide-line`}>
+      {group.map((flag) => (
+        <FlagCard
+          key={flag.id}
+          flag={flag}
+          settled={isSettled(flag.id, flag.title)}
+          index={Math.min(ordered.indexOf(flag), 10)}
+          task={taskFor.get(flag.id)}
+          travelers={trip.travelers}
+          items={items}
+          onOpenItem={(itemId) => setEditing(items.find((item) => item.id === itemId) ?? null)}
+        />
+      ))}
+    </ul>
+  );
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader
-        eyebrow="Checks"
-        title="What needs attention"
+        eyebrow={trip.name}
+        title="Checks"
         meta={
           <div className="flex flex-col gap-2">
             <SeveritySummary flags={flags} settledIds={settled} />
@@ -94,11 +145,11 @@ export default function ChecksScreen() {
           tripId={trip.id}
           title="Pre-trip tasks"
           kind="task"
-          entries={tasks}
+          entries={ownTasks}
+          existing={tasks}
           travelers={trip.travelers}
-          compact
-          note="Raised by the checks below."
-          emptyLabel="Nothing outstanding."
+          note="Your own tasks, and ones your kind of trip needs. Findings below have their own tick boxes."
+          emptyLabel="None of your own yet. Add one below."
         />
         <Checklist
           tripId={trip.id}
@@ -127,10 +178,7 @@ export default function ChecksScreen() {
               <button
                 key={option.value}
                 type="button"
-                onClick={() => {
-                  setFilter(option.value);
-                  setFiltered(true);
-                }}
+                onClick={() => choose(option.value)}
                 aria-pressed={active}
                 className={`press tap flex min-h-8 shrink-0 items-center gap-1 rounded-badge border px-3 text-footnote ${
                   active
@@ -157,7 +205,7 @@ export default function ChecksScreen() {
                   Add something
                 </Link>
               ) : (
-                <PrimaryButton type="button" onClick={() => setFilter("all")}>
+                <PrimaryButton type="button" onClick={() => choose("all")}>
                   Show all checks
                 </PrimaryButton>
               )
@@ -165,24 +213,34 @@ export default function ChecksScreen() {
           />
         ) : (
           <div className="flex flex-col gap-6">
-            {groups.map((group) => (
-              <section key={group[0].severity}>
-                <h3 className="section-label mb-2 flex gap-2">
-                  {severityLabel(group[0].severity)}{" "}
-                  <span className="tabular">{group.length}</span>
-                </h3>
-                <ul className={`${filtered ? "" : "stagger "}flex flex-col gap-3`}>
-                  {group.map((flag) => (
-                    <FlagCard
-                      key={flag.id}
-                      flag={flag}
-                      settled={isSettled(flag.id, flag.title)}
-                      index={Math.min(ordered.indexOf(flag), 10)}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
+            {groups.map((group) =>
+              // Good to know is folded away unless it is what was asked for: none of it stops a trip.
+              group[0].severity === "info" && filter !== "info" ? (
+                <section key="info">
+                  {/* The fold's label is a button, so its findings' h4s need an h3 to sit under. */}
+                  <h3 className="sr-only">{severityLabel("info")}</h3>
+                  <Disclosure
+                    label={severityLabel("info")}
+                    summary={`${group.length} ${group.length === 1 ? "finding" : "findings"}`}
+                  >
+                    {/*
+                      The disclosure is already the box, so the rows sit flush in
+                      it as they do in a card. No cascade: it opens on a tap.
+                    */}
+                    <div className="-m-4">{findings(group, false)}</div>
+                  </Disclosure>
+                </section>
+              ) : (
+                <section key={group[0].severity}>
+                  <h3 className="section-label mb-2 flex gap-2">
+                    {severityLabel(group[0].severity)}{" "}
+                    <span className="tabular">{group.length}</span>
+                  </h3>
+                  {/* One list per severity, rows divided by a hairline, as a day is on the timeline. */}
+                  <Card as="div">{findings(group, !filtered)}</Card>
+                </section>
+              ),
+            )}
           </div>
         )}
       </section>
@@ -190,6 +248,8 @@ export default function ChecksScreen() {
       <Offers offers={offers} />
 
       <ReferenceFreshness />
+
+      <ItemEditor item={editing} trip={trip} onClose={() => setEditing(null)} />
     </div>
   );
 }

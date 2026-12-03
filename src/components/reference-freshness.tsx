@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatCalendarDate, roughAge } from "@/lib/datetime";
 import {
   checkForUpdate,
   OFFICIAL_SOURCES,
@@ -35,9 +36,9 @@ export function ReferenceFreshness() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-headline">Reference data</p>
         <span
-          className={`text-caption tabular ${freshness.stale ? "text-warning" : "text-ink-soft"}`}
+          className={`text-caption tabular ${freshness.stale ? "text-warning status-warning" : "text-ink-soft"}`}
         >
-          verified {freshness.verifiedOn} · {freshness.ageDays} days old
+          Checked {formatCalendarDate(freshness.verifiedOn)}, {roughAge(freshness.ageDays)}
         </span>
       </div>
 
@@ -48,7 +49,7 @@ export function ReferenceFreshness() {
       </p>
 
       {freshness.stale && (
-        <p className="mt-2 rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning">
+        <p className="mt-2 rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning status-warning">
           This data is more than 90 days old. Treat every visa and health finding as a prompt to
           confirm, not as an answer.
         </p>
