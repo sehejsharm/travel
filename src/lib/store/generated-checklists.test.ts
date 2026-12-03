@@ -66,6 +66,15 @@ describe("generated checklist entries after the trip changes", () => {
     ).toEqual(["Clothes for 4 nights"]);
   });
 
+  it("packs for at least one night, even for a trip back the same day", () => {
+    const tripId = tokyo();
+    updateTrip(tripId, { endDate: "2026-10-14" });
+
+    expect(packing(tripId).filter((entry) => entry.label.startsWith("Clothes for")).map((entry) => entry.label)).toEqual([
+      "Clothes for 1 night",
+    ]);
+  });
+
   it("keeps a line someone ticked or took on, beside the new one", () => {
     const tripId = tokyo();
     const [ticked] = layers(tripId);

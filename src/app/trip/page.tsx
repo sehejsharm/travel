@@ -29,9 +29,11 @@ export default function TripSettings() {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* The small label carries the trip's name, so it never repeats the title. */}
       <ScreenHeader
-        eyebrow="Trip settings"
-        title={trip.name}
+        back={{ label: "Trip", href: "/" }}
+        eyebrow={trip.name}
+        title="Trip settings"
         meta={`${formatDay(trip.startDate)} – ${formatDay(trip.endDate)}`}
       />
 
@@ -63,9 +65,10 @@ export default function TripSettings() {
       )}
 
       <section>
-        <SectionTitle>Details</SectionTitle>
-        {/* Not in a Card: the form's own groups (When, the optional rows) are the cards, one layer deep. */}
-        <TripForm trip={trip} onDone={() => router.push("/")} submitLabel="Save changes" />
+        <SectionTitle trailing="saves as you go">Details</SectionTitle>
+        {/* Not in a Card: the form's own groups (When, the optional rows) are the cards, one layer deep.
+            Keyed by the trip, so switching trips starts the form afresh instead of saving one over the other. */}
+        <TripForm key={trip.id} trip={trip} onDone={() => router.push("/")} submitLabel="Done" />
       </section>
 
       <section>

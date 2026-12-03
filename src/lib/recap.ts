@@ -1,7 +1,7 @@
 import type { Trip, TripItem, SourceKind } from "./domain/types";
 import { getCountry } from "./reference/countries";
 import { convert } from "./reference/fx";
-import { destinationCountries } from "./rules/shared";
+import { daysBetween, destinationCountries } from "./rules/shared";
 
 export interface RecapStats {
   status: "upcoming" | "under way" | "complete";
@@ -54,7 +54,7 @@ export function buildRecap(trip: Trip, items: TripItem[], now: Date): RecapStats
 
   return {
     status,
-    nights: Math.max(0, Math.round((end - start) / 86_400_000)),
+    nights: Math.max(0, Math.round(daysBetween(trip.startDate, trip.endDate))),
     countries: destinationCountries(trip, items).map(
       (code) => getCountry(code)?.name ?? code,
     ),

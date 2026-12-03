@@ -126,7 +126,7 @@ export function TravelerQuickAdd({
           </SecondaryButton>
         </div>
         {nameError && (
-          <p id={`${nameId}-error`} className="text-caption text-critical">
+          <p id={`${nameId}-error`} className="text-caption text-critical status-critical">
             {nameError}
           </p>
         )}
