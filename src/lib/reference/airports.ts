@@ -491,8 +491,3 @@ export function findAirportCity(text: string): { city: string; countryCode: stri
   });
   return found.length === 1 ? { city: found[0].city, countryCode: found[0].countryCode } : undefined;
 }
-
-/** Every airport code the text names, in any case: "NRT/HND", "nrt or hnd". */
-export function airportCodesIn(text: string): Airport[] {
-  return [...new Set(words(text))].flatMap((word) => (word.length === 3 ? getAirport(word) ?? [] : []));
-}

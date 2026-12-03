@@ -54,11 +54,11 @@ const SAMPLE: CountryHolidays = {
 
 describe("holiday loader", () => {
   it("answers nothing before a country loads, then answers synchronously", async () => {
-    const { holidaysBetween, holidaysLoaded, isHoliday, loadHolidays } = await fresh();
+    const { holidaysBetween, holidaysLoaded, loadHolidays } = await fresh();
 
     expect(holidaysLoaded("JP")).toBe(false);
     expect(holidaysBetween("JP", "2026-01-01", "2026-12-31")).toEqual([]);
-    expect(isHoliday("JP", "2026-01-01")).toBeUndefined();
+    expect(holidaysBetween("JP", "2026-01-01", "2026-01-01")[0]).toBeUndefined();
 
     await loadHolidays(["jp"]);
 
@@ -67,11 +67,13 @@ describe("holiday loader", () => {
       { date: "2026-10-12", name: "Sports Day", kind: "public" },
     ]);
     expect(holidaysBetween("JP", "2026-10-14", "2026-10-22")).toEqual([]);
-    expect(isHoliday("jp", "2026-01-01T09:00:00+09:00")?.name).toBe("New Year's Day");
+    expect(
+      holidaysBetween("jp", "2026-01-01T09:00:00+09:00", "2026-01-01T09:00:00+09:00")[0]?.name,
+    ).toBe("New Year's Day");
   });
 
   it("keeps days off apart from everything else", async () => {
-    const { festivalsBetween, holidaysBetween, isHoliday, primeHolidays } = await fresh();
+    const { festivalsBetween, holidaysBetween, primeHolidays } = await fresh();
     primeHolidays("ZZ", SAMPLE);
 
     expect(holidaysBetween("ZZ", "2026-03-01", "2026-03-31")).toEqual([
@@ -94,9 +96,9 @@ describe("holiday loader", () => {
     // An empty note is no note.
     expect("note" in festivalsBetween("ZZ", "2026-03-01", "2026-03-01")[0]).toBe(false);
 
-    expect(isHoliday("ZZ", "2026-03-02")?.name).toBe("Day Off");
-    expect(isHoliday("ZZ", "2026-03-01")).toBeUndefined();
-    expect(isHoliday("ZZ", "2026-03-05")).toBeUndefined();
+    expect(holidaysBetween("ZZ", "2026-03-02", "2026-03-02")[0]?.name).toBe("Day Off");
+    expect(holidaysBetween("ZZ", "2026-03-01", "2026-03-01")[0]).toBeUndefined();
+    expect(holidaysBetween("ZZ", "2026-03-05", "2026-03-05")[0]).toBeUndefined();
   });
 
   it("includes both ends of a range, and ignores times of day", async () => {
@@ -129,7 +131,7 @@ describe("holiday loader", () => {
   });
 
   it("resolves an unknown country to nothing, without throwing", async () => {
-    const { festivalsBetween, holidaysBetween, holidaysLoaded, holidaysVersion, isHoliday, loadHolidays } =
+    const { festivalsBetween, holidaysBetween, holidaysLoaded, holidaysVersion, loadHolidays } =
       await fresh();
     const before = holidaysVersion();
 
@@ -137,7 +139,7 @@ describe("holiday loader", () => {
 
     expect(holidaysBetween("XX", "2026-01-01", "2050-12-31")).toEqual([]);
     expect(festivalsBetween("XX", "2026-01-01", "2050-12-31")).toEqual([]);
-    expect(isHoliday("XX", "2026-01-01")).toBeUndefined();
+    expect(holidaysBetween("XX", "2026-01-01", "2026-01-01")[0]).toBeUndefined();
     // Nothing will ever arrive for it, so nothing should wait on it.
     expect(holidaysLoaded("XX")).toBe(true);
     expect(holidaysVersion()).toBe(before);

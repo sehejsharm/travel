@@ -19,10 +19,6 @@ export function fromLocalInput(value: string, offset = ""): string | undefined {
   return `${withSeconds}${offset}`;
 }
 
-export function toDateInput(iso?: string): string {
-  return iso ? iso.slice(0, 10) : "";
-}
-
 /** Adds hours to a wall-clock value, keeping its offset. */
 export function addHours(iso: string, hours: number): string {
   const offset = offsetOf(iso);

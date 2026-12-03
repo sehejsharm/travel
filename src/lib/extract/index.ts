@@ -10,10 +10,7 @@ import {
   type ExtractionResult,
 } from "./types";
 
-export { extractDeterministic } from "./deterministic";
-export { extractFromImage, hasCredentials } from "./llm";
-export { detectLink } from "./url";
-export * from "./types";
+export { extractFromImage } from "./llm";
 
 /**
  * Cheapest reliable method first: pattern matching runs on everything and

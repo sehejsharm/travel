@@ -82,7 +82,7 @@ export function Card({
   // Tailwind orders same-property utilities itself, so a caller's border colour
   // could lose to border-line. Leave the hairline out when one is given.
   const tinted =
-    /(?:^|\s)(?:[a-z-]+:)*border-(?:accent|critical|warning|ok|teal|brand|ink|line-strong|transparent)(?![\w-])/.test(
+    /(?:^|\s)(?:[a-z-]+:)*border-(?:accent|critical|warning|ok|brand|ink|line-strong|transparent)(?![\w-])/.test(
       className,
     );
   return (

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { formatCalendarDate } from "@/lib/datetime";
 import { CATEGORY_LABELS } from "@/lib/domain/types";
 import { formatMoney, RATES_AS_OF } from "@/lib/reference/fx";
 import type { BudgetRollup } from "@/lib/rules";
@@ -125,7 +126,7 @@ export function BudgetCard({ rollup }: { rollup: BudgetRollup }) {
           </>
         )}
         <br />
-        rates as of {RATES_AS_OF}
+        Exchange rates from {formatCalendarDate(RATES_AS_OF)}
       </p>
     </Card>
   );

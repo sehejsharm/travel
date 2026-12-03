@@ -32,13 +32,7 @@ import {
   wallClock,
 } from "./format";
 import { distanceM } from "./geometry";
-import {
-  activeDivert,
-  DIVERT_EXPIRES_MS,
-  divertedName,
-  groupStatus,
-  isDivertSession,
-} from "./index";
+import { activeDivert, divertedName, groupStatus } from "./index";
 import { categoriesFor, DIVERT_INTERESTS, dwellFor, interestsFor } from "./interests";
 import { DEMO_STOPS } from "./mock";
 import {
@@ -51,6 +45,7 @@ import {
   travellerWhereabouts,
 } from "./rejoin";
 import { anchorName, buildRoute, pickDay, routeForGroup, stopsFromItems } from "./route";
+import { DIVERT_EXPIRES_MS, isDivertSession } from "./session";
 import {
   findSpots,
   gazetteerPoint,

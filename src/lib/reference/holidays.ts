@@ -96,11 +96,6 @@ export function holidaysBetween(countryCode: string, from: string, to: string): 
   return between(countryCode, from, to).filter((holiday) => DAYS_OFF.has(holiday.kind));
 }
 
-/** The first day off on a date, if there is one and the country has loaded. */
-export function isHoliday(countryCode: string, date: string): Holiday | undefined {
-  return holidaysBetween(countryCode, date, date)[0];
-}
-
 /**
  * Everything between two dates, inclusive, of every kind: days off, regional
  * and optional days, observances and festivals. Empty until the country has

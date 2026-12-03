@@ -1,4 +1,4 @@
-import { BRAND, CHECK_PATH, STUB_PATH } from "@/lib/brand";
+import { CHECK_PATH, STUB_PATH } from "@/lib/brand";
 
 /**
  * The wordmark's icon, in the DOM. Colours come from the theme so the mark
@@ -27,5 +27,3 @@ export function Mark({
     </svg>
   );
 }
-
-export { BRAND };

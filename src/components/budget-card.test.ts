@@ -4,10 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { BudgetRollup } from "@/lib/rules";
 import { BudgetCard } from "./budget-card";
 
-/*
- * The budget card as static HTML. On the server the count-up reads as reduced
- * motion, so the headline shows the value it lands on.
- */
+/* The budget card as static HTML. */
 const rollup: BudgetRollup = {
   currency: "INR",
   planned: 8232.89,
@@ -70,6 +67,13 @@ describe("the budget card", () => {
     // The legend names the parts in words, booked in the colour of done.
     expect(html).toContain('<span class="text-ok">booked</span>');
     expect(html).toContain('<span class="text-ink-soft">estimated</span>');
+  });
+
+  it("says in words which day's exchange rates it used", () => {
+    const html = render(rollup);
+
+    expect(html).toContain("Exchange rates from 1 Aug 2026");
+    expect(html).not.toContain("2026-08-01");
   });
 
   it("leaves out a part with nothing in it, so no gap doubles up", () => {

@@ -159,11 +159,6 @@ describe.each(Object.entries(MODES))("the palette in %s mode", (_, mode) => {
       expect(css).toContain(`--color-${token}: var(--${token});`);
     }
   });
-
-  it("keeps teal only as an alias of ok", () => {
-    expect(mode.get("--teal")).toBe("var(--ok)");
-    expect(mode.get("--teal-soft")).toBe("var(--ok-soft)");
-  });
 });
 
 describe("dark mode", () => {

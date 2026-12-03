@@ -6,27 +6,11 @@ import { Mark } from "@/components/mark";
 import { useEffect, useState } from "react";
 import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
 import { Card, ScreenSkeleton } from "@/components/ui";
-import { CATEGORY_LABELS, type ItemCategory, type TripItem } from "@/lib/domain/types";
+import { CATEGORY_LABELS, type ItemCategory } from "@/lib/domain/types";
+import { groupByDay } from "@/lib/group-by-day";
 import { decodeTrip, type SharedTrip } from "@/lib/share";
 
-import { destinationBriefs, formatDay, formatTime, localDateKey } from "@/lib/rules";
-
-function groupByDay(items: TripItem[]): [string, TripItem[]][] {
-  const byDay = new Map<string, TripItem[]>();
-
-  for (const item of items) {
-    if (!item.startsAt) continue;
-    const key = localDateKey(item.startsAt);
-    byDay.set(key, [...(byDay.get(key) ?? []), item]);
-  }
-
-  return [...byDay.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([day, dayItems]) => [
-      day,
-      dayItems.sort((a, b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!)),
-    ]);
-}
+import { destinationBriefs, formatDay, formatTime } from "@/lib/rules";
 
 const IDEA_CATEGORIES: ItemCategory[] = ["place", "activity"];
 

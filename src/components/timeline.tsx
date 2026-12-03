@@ -4,9 +4,10 @@ import { useMemo } from "react";
 import type { Flag, Trip, TripItem } from "@/lib/domain/types";
 import { formatMinutes } from "@/lib/divert/format";
 import { estimateTravel } from "@/lib/geo";
+import { groupByDay } from "@/lib/group-by-day";
 import { bookingIcon } from "@/lib/icons";
 import { directionsUrl } from "@/lib/maps";
-import { formatDay, formatTime, localDateKey, minutesBetween, rollUpBudget } from "@/lib/rules";
+import { formatDay, formatTime, minutesBetween, rollUpBudget } from "@/lib/rules";
 import { getCountry } from "@/lib/reference/countries";
 import { convert, formatMoney } from "@/lib/reference/fx";
 import type { HolidayKind } from "@/lib/reference/holidays";
@@ -17,32 +18,6 @@ import { DateTile } from "./date-tile";
 import { LineIcon } from "./line-icon";
 import { BORDERLESS_BUTTON_CLASSES } from "./styles";
 import { Card, Chip } from "./ui";
-
-/**
- * The days to show, each with what is planned and what is on: every day with
- * something scheduled, and every day of the trip that is a day off, planned or
- * not (tripCalendar decides which days have marks).
- */
-function groupByDay(
-  items: TripItem[],
-  marks: Map<string, CalendarMark[]>,
-): [string, TripItem[]][] {
-  const byDay = new Map<string, TripItem[]>();
-
-  for (const item of items) {
-    if (!item.startsAt) continue;
-    const key = localDateKey(item.startsAt);
-    byDay.set(key, [...(byDay.get(key) ?? []), item]);
-  }
-  for (const day of marks.keys()) if (!byDay.has(day)) byDay.set(day, []);
-
-  return [...byDay.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([day, dayItems]) => [
-      day,
-      dayItems.sort((a, b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!)),
-    ]);
-}
 
 /**
  * Which day of the trip it is. A trip whose dates are not settled counts the
@@ -99,7 +74,9 @@ export function Timeline({
     [trip, items, holidays],
   );
   const marks = calendar?.days ?? new Map<string, CalendarMark[]>();
-  const days = groupByDay(items, marks);
+  // Every day with something scheduled, and every day of the trip that is a day
+  // off, planned or not (tripCalendar decides which days have marks).
+  const days = groupByDay(items, marks.keys());
   // Day totals are in the budget's currency, the one the budget card shows.
   const currency = trip ? rollUpBudget(trip, items).currency : "USD";
   // The worst flag on each item, which its chip names and colours.

@@ -121,7 +121,3 @@ function thinInterests(candidates: Candidate[], interestIds: string[]): string[]
   const spare = Math.floor(untagged / Math.max(interestIds.length, 1));
   return interestIds.filter((id) => (tagged.get(id) ?? 0) + spare < TARGET_PER_SECTION);
 }
-
-export { INTERESTS, getInterest, DEFAULT_INTERESTS } from "./interests";
-export { TIER_LABELS } from "./types";
-export type { AdviceRequest, AdviceResult, AdviceSection, Suggestion, SourceTier } from "./types";

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { Trip } from "./domain/types";
+import type { Trip, TripItem } from "./domain/types";
 import { buildRecap } from "./recap";
 
 const trip: Trip = {
@@ -25,6 +25,36 @@ describe("the recap's night count", () => {
   it("is never below none", () => {
     expect(nights({ endDate: "2026-10-14" })).toBe(0);
     expect(nights({ endDate: "2026-10-10" })).toBe(0);
+  });
+});
+
+describe("the recap's totals", () => {
+  const cost = (id: string, amount: number, costStatus: TripItem["costStatus"]): TripItem => ({
+    id,
+    tripId: "t1",
+    title: id,
+    category: "booking",
+    source: "manual",
+    cost: { amount, currency: "GBP" },
+    costStatus,
+    confidence: 1,
+    extractionMethod: "deterministic",
+    createdAt: "2026-09-01T00:00:00Z",
+  });
+  const items = [cost("hotel", 400, "actual"), cost("tour", 50, "estimated")];
+
+  it("are in the home country's money when there is no target, as on the budget card", () => {
+    const recap = buildRecap(trip, items, new Date("2026-11-01"));
+
+    expect(recap.currency).toBe("GBP");
+    expect(recap.booked).toBe(400);
+    expect(recap.estimated).toBe(50);
+  });
+
+  it("are in the target's money when there is one", () => {
+    const recap = buildRecap({ ...trip, budgetTarget: { amount: 2000, currency: "EUR" } }, items, new Date("2026-11-01"));
+
+    expect(recap.currency).toBe("EUR");
   });
 });
 

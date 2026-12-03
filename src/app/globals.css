@@ -54,10 +54,6 @@
   /* Derived: the highlight behind selected text, where the chosen-row wash is too faint to see (ink on it at 11.9:1). */
   --selection: rgba(0, 98, 94, 0.2);
 
-  /* Alias only until every use is gone; do not use. Done is ok. */
-  --teal: var(--ok);
-  --teal-soft: var(--ok-soft);
-
   --critical: #851b24;
   /* Amber, never the primary's colour: a warning must never read as something to tap. */
   --warning: #5e4000;
@@ -261,8 +257,6 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-accent-strong: var(--accent-strong);
-  --color-teal: var(--teal);
-  --color-teal-soft: var(--teal-soft);
   --color-critical: var(--critical);
   --color-critical-soft: var(--critical-soft);
   --color-warning: var(--warning);
