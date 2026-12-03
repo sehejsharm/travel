@@ -1,5 +1,6 @@
 import { CITIES } from "./cities";
 import { COUNTRY_LIST, getCountry, type CountryInfo } from "./countries";
+import { fold } from "./text";
 
 /**
  * One searchable list of places you can point a trip at. A destination is
@@ -14,16 +15,6 @@ export interface Destination {
   kind: "country" | "city";
   /** The country's own name, shown under a city. */
   countryName: string;
-}
-
-function normalize(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 const COUNTRY_ENTRIES: Destination[] = COUNTRY_LIST.map((country) => ({
@@ -55,12 +46,12 @@ export const DESTINATIONS: Destination[] = [...COUNTRY_ENTRIES, ...CITY_ENTRIES]
  * because "Japan" should not be buried under a Japanese city of the same name.
  */
 export function searchDestinations(query: string, limit = 7): Destination[] {
-  const needle = normalize(query);
+  const needle = fold(query);
   if (!needle) return [];
 
   const scored = DESTINATIONS.flatMap((destination) => {
-    const label = normalize(destination.label);
-    const country = normalize(destination.countryName);
+    const label = fold(destination.label);
+    const country = fold(destination.countryName);
 
     let score = 0;
     if (label === needle) score = 5;

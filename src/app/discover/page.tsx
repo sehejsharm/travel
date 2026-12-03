@@ -89,6 +89,8 @@ const SEARCH_EMPTY_NOTE =
 interface SearchProblem {
   message: string;
   status?: number;
+  /** The owner switched the paid search off; its own message says so. */
+  paused?: boolean;
 }
 
 export default function DiscoverScreen() {
@@ -189,9 +191,9 @@ export default function DiscoverScreen() {
     return (
       <div className="flex flex-col gap-5">
         <ScreenHeader
-          eyebrow="Discover"
-          title="Kept quiet for this trip"
-          meta="You marked this a business trip, so suggestions are off by default."
+          eyebrow={trip.name}
+          title="Discover"
+          meta="Kept quiet for this trip. You marked this a business trip, so suggestions are off by default."
         />
         {/* No card around the picker: its rows, split by hairlines, need no box. */}
         <div>
@@ -225,9 +227,9 @@ export default function DiscoverScreen() {
     return (
       <div className="flex flex-col gap-5">
         <ScreenHeader
-          eyebrow="Discover"
-          title="What are you into?"
-          meta="Your picks become the sections your suggestions arrive under. Change them any time."
+          eyebrow={trip.name}
+          title="Discover"
+          meta="What are you into? Your picks become the sections your suggestions arrive under. Change them any time."
         />
 
         <InterestPicker selected={picked} onChange={setDraftInterests} />
@@ -285,7 +287,7 @@ export default function DiscoverScreen() {
 
       const payload = await response.json();
       if (!response.ok) {
-        setError({ message: payload?.error ?? "That did not work.", status: response.status });
+        setError({ message: payload?.error ?? "That did not work.", status: response.status, paused: payload?.paused === true });
         return;
       }
 
@@ -301,9 +303,9 @@ export default function DiscoverScreen() {
   return (
     <div className="flex flex-col gap-5">
       <ScreenHeader
-        eyebrow="Discover"
-        title="Things to do"
-        meta={`${interests.length} interest${interests.length === 1 ? "" : "s"} · every suggestion names where it came from`}
+        eyebrow={trip.name}
+        title="Discover"
+        meta={`Things to do · ${interests.length} interest${interests.length === 1 ? "" : "s"} · every suggestion names where it came from`}
         action={
           <Link href="/trip" className={BORDERLESS_BUTTON_CLASSES}>
             Edit interests
@@ -420,12 +422,12 @@ export default function DiscoverScreen() {
       </Card>
 
       {error && !searchEmpty && (
-        <div className="rounded-card bg-critical-soft p-4 text-subheadline text-critical">{error.message}</div>
+        <div className="status-critical rounded-card bg-critical-soft p-4 text-subheadline text-critical">{error.message}</div>
       )}
 
       {searchEmpty && (
         <Card className="p-4">
-          <p className="text-subheadline text-ink-soft">{fromCalendar ? SEARCH_EMPTY_NOTE : error.message}</p>
+          <p className="text-subheadline text-ink-soft">{fromCalendar && !error.paused ? SEARCH_EMPTY_NOTE : error.message}</p>
           <Link href="/add" className={`${BORDERLESS_BUTTON_CLASSES} -ml-3 mt-1`}>
             Add a place
           </Link>

@@ -10,7 +10,8 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * export is bundled instead, so the app opens with no network at all — which
  * is also what Manifest claims about itself.
  *
- * Build: `npm run build:native` then `npx cap sync ios && npx cap open ios`.
+ * Build: follow the icon and "iOS, via Capacitor" steps in
+ * docs/native-packaging.md. There is no single build script for it.
  */
 const config: CapacitorConfig = {
   appId: "trip.manifest.app",

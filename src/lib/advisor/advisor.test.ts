@@ -378,6 +378,19 @@ describe("verification — drop what isn't real", () => {
     expect(verify(written(["Shibuya Sky"]), withFiled, request)).toEqual([]);
   });
 
+  it("reads an accent as the letter under it, so a filed Café de Flore holds back Cafe de Flore", () => {
+    const withCafe = [...candidates, { name: "Cafe de Flore", city: "Paris", tier: "community" as const }];
+    const filedCafe = { ...request, alreadyFiled: ["Café de Flore"] };
+    expect(verify(written(["Cafe de Flore"]), withCafe, filedCafe)).toEqual([]);
+  });
+
+  it("traces Senso-ji to a source that spells it Sensō-ji", () => {
+    const withTemple = [...candidates, { name: "Sensō-ji Temple", city: "Tokyo", tier: "community" as const }];
+    const sections = verify(written(["Senso-ji"]), withTemple, request);
+    expect(sections[0].suggestions.map((s) => s.name)).toEqual(["Senso-ji"]);
+    expect(sections[0].suggestions[0].tier).toBe("community");
+  });
+
   it("drops a duplicate across sections", () => {
     const twice = {
       sections: [
@@ -493,6 +506,15 @@ describe("fallback when the write step is unavailable", () => {
       fallbackSections(
         [{ name: "Senso-ji", interestId: "art", detail: "Temple", tier: "community" as const }],
         request,
+      ),
+    ).toEqual([]);
+  });
+
+  it("drops a pick filed under an accented spelling of its name", () => {
+    expect(
+      fallbackSections(
+        [{ name: "Cafe de Flore", interestId: "food", detail: "Coffee", tier: "community" as const }],
+        { ...request, alreadyFiled: ["Café de Flore"] },
       ),
     ).toEqual([]);
   });

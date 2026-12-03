@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { guard, resetBudgets } from "./guard";
 
 const BUDGET = { limit: 3, windowMs: 60_000 };
@@ -52,6 +52,19 @@ describe("who is allowed to spend the credits", () => {
   it("is not fooled by a hostname that merely ends with the real one", () => {
     const blocked = guard(request({ origin: "https://manifest.example.attacker.test" }), "extract", BUDGET);
     expect(blocked?.status).toBe(403);
+  });
+
+  it("turns away an origin of \"null\", even with an app page as the referer", async () => {
+    // Sandboxed frames and opaque redirects send it. The owner chose to refuse
+    // it, with the same answer as any other origin that is not the app.
+    const blocked = guard(
+      request({ origin: "null", referer: "https://manifest.example/discover" }),
+      "extract",
+      BUDGET,
+    );
+    const foreign = guard(request({ origin: "https://not-mine.example" }), "extract", BUDGET);
+    expect(blocked?.status).toBe(403);
+    expect(await blocked?.json()).toEqual(await foreign?.json());
   });
 });
 
@@ -192,4 +205,124 @@ describe("how much one client may spend", () => {
     expect(guard(request(headers), "extract", tiny)).toBeUndefined();
     expect(guard(request(headers), "extract", tiny)).toBeUndefined();
   });
+
+  it("puts every caller with no address on one shared budget", () => {
+    // Vercel always passes the address on. Without it, two callers cannot be
+    // told apart, so the second is slowed once the first has used it all.
+    const first = { origin: "https://manifest.example" };
+    const second = { referer: "https://manifest.example/discover" };
+    for (let i = 0; i < BUDGET.limit; i++) {
+      expect(guard(request(first), "extract", BUDGET)).toBeUndefined();
+    }
+    expect(guard(request(second), "extract", BUDGET)?.status).toBe(429);
+  });
+});
+
+/*
+ * The twelve rows of the review's pairwise table (table 10) that no test above
+ * covered. Requests arrive on Host app.example, ALLOWED_ORIGINS names
+ * https://proxy.example, and each route has its own budget. ALLOWED_ORIGINS is
+ * read when the module loads, so this block loads a fresh copy with it set.
+ *
+ * Seven rows send Origin "null" with an app page as the Referer. When the table
+ * was drawn, six of them passed or met a later check (rows 1, 3 and 10 passed,
+ * 12 was a 429, 21 and 23 were 415s). The owner has since chosen to refuse that
+ * origin, so all seven now expect the 403 any origin that is not the app gets.
+ */
+describe("the review's pairwise cases for the guard", () => {
+  const BUDGETS = {
+    extract: { limit: 40, windowMs: 60_000 },
+    advise: { limit: 10, windowMs: 60_000 },
+  };
+  const CALLERS = {
+    AppOrigin: { origin: "https://app.example" },
+    ExtraOrigin: { origin: "https://proxy.example" },
+    NullOrigin: { origin: "null", referer: "https://app.example/discover" },
+  };
+  const TYPES = { json: "application/json", "text/plain": "text/plain" };
+  const MESSAGES = {
+    403: "This endpoint only answers the app it belongs to.",
+    415: "Send the request body as JSON.",
+    429: "That is a lot of requests in a short time. Give it a minute.",
+  };
+
+  type Row = [
+    row: number,
+    fetch: "Absent" | "same-origin" | "cross-site",
+    caller: keyof typeof CALLERS,
+    type: keyof typeof TYPES,
+    budget: "Fresh" | "AtLimit" | "WindowOver",
+    client: "Forwarded" | "None",
+    route: keyof typeof BUDGETS,
+    result: "passes" | keyof typeof MESSAGES,
+  ];
+
+  const ROWS: Row[] = [
+    [1, "Absent", "NullOrigin", "json", "Fresh", "Forwarded", "advise", 403],
+    [3, "same-origin", "NullOrigin", "json", "WindowOver", "Forwarded", "extract", 403],
+    [5, "Absent", "ExtraOrigin", "json", "WindowOver", "None", "advise", "passes"],
+    [9, "same-origin", "ExtraOrigin", "json", "Fresh", "Forwarded", "extract", "passes"],
+    [10, "Absent", "NullOrigin", "json", "WindowOver", "None", "extract", 403],
+    [12, "Absent", "NullOrigin", "json", "AtLimit", "Forwarded", "advise", 403],
+    [19, "Absent", "ExtraOrigin", "text/plain", "WindowOver", "Forwarded", "extract", 415],
+    [21, "same-origin", "NullOrigin", "text/plain", "Fresh", "None", "extract", 403],
+    [22, "cross-site", "NullOrigin", "json", "Fresh", "Forwarded", "extract", 403],
+    [23, "Absent", "NullOrigin", "text/plain", "WindowOver", "None", "advise", 403],
+    [25, "cross-site", "ExtraOrigin", "json", "Fresh", "None", "advise", 403],
+    [26, "same-origin", "ExtraOrigin", "json", "AtLimit", "Forwarded", "extract", 429],
+  ];
+
+  let fresh: typeof import("./guard");
+
+  beforeAll(async () => {
+    vi.stubEnv("ALLOWED_ORIGINS", "https://proxy.example");
+    vi.resetModules();
+    fresh = await import("./guard");
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  beforeEach(() => {
+    fresh.resetBudgets();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(ROWS)(
+    "row %i: Sec-Fetch-Site %s, %s, %s, budget %s, address %s, %s: %s",
+    async (_row, fetch, caller, type, budgetState, client, route, result) => {
+      const budget = BUDGETS[route];
+      const address: Record<string, string> = client === "Forwarded" ? { "x-forwarded-for": "203.0.113.7" } : {};
+
+      // Spend this client's budget on the route with the app's own requests.
+      if (budgetState !== "Fresh") {
+        const own = { host: "app.example", ...CALLERS.AppOrigin, "sec-fetch-site": "same-origin", ...address };
+        for (let i = 0; i < budget.limit; i++) {
+          expect(fresh.guard(request(own), route, budget)).toBeUndefined();
+        }
+        if (budgetState === "WindowOver") vi.advanceTimersByTime(budget.windowMs);
+      }
+
+      const headers: Record<string, string> = {
+        host: "app.example",
+        ...CALLERS[caller],
+        "content-type": TYPES[type],
+        ...address,
+      };
+      if (fetch !== "Absent") headers["sec-fetch-site"] = fetch;
+      const answer = fresh.guard(request(headers), route, budget);
+
+      if (result === "passes") {
+        expect(answer).toBeUndefined();
+        return;
+      }
+      expect(answer?.status).toBe(result);
+      expect((await answer?.json())?.error).toBe(MESSAGES[result]);
+    },
+  );
 });

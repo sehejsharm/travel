@@ -141,6 +141,46 @@ describe("Discover's Festivals & shows", () => {
   });
 });
 
+describe("Discover's header", () => {
+  /** The header's eyebrow, title and meta, as text. */
+  function header(html: string) {
+    const inner = html.match(/<header[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? "";
+    return {
+      eyebrow: inner.match(/<p[^>]*>(?:<span[^>]*><\/span>)?([^<]*)<\/p>/)?.[1],
+      title: inner.match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1],
+      meta: inner.match(/<div class="[^"]*text-subheadline[^"]*">([^<]*)<\/div>$/)?.[1],
+    };
+  }
+
+  beforeEach(() => {
+    view.current = undefined;
+  });
+
+  it("names the screen and the trip, and opens its line with what used to be the title", () => {
+    expect(header(show(trip({ interests: [], purpose: "business" })))).toEqual({
+      eyebrow: "July",
+      title: "Discover",
+      meta: "Kept quiet for this trip. You marked this a business trip, so suggestions are off by default.",
+    });
+    expect(header(show(trip({ interests: [] })))).toEqual({
+      eyebrow: "July",
+      title: "Discover",
+      meta: "What are you into? Your picks become the sections your suggestions arrive under. Change them any time.",
+    });
+    expect(header(show(trip({ interests: ["food", "festivals"] })))).toEqual({
+      eyebrow: "July",
+      title: "Discover",
+      meta: "Things to do · 2 interests · every suggestion names where it came from",
+    });
+  });
+
+  it("draws a failed search's message with the critical shape, not colour alone", () => {
+    // Only a failed search shows it, which a static render cannot reach.
+    const source = readFileSync(fileURLToPath(new URL("./page.tsx", import.meta.url)), "utf8");
+    expect(source).toMatch(/className="[^"]*\bstatus-critical\b[^"]*">\{error\.message\}<\/div>/);
+  });
+});
+
 describe("Discover's interest question", () => {
   /** The markup inside the action bar, or null when the screen has none. */
   function actionBar(html: string): string | null {
