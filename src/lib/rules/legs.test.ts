@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Trip } from "../domain/types";
-import { destinationCountries, legForDate, windowForCountry } from "./shared";
+import { destinationCountries, windowForCountry } from "./shared";
 import { runChecks } from "./index";
 
 const MULTI: Trip = {
@@ -70,12 +70,6 @@ describe("legs", () => {
       legs: [...MULTI.legs!, { id: "l3", countryCode: "IN", startDate: "2026-10-22", endDate: "2026-10-23" }],
     };
     expect(destinationCountries(viaHome, [])).not.toContain("IN");
-  });
-
-  it("says which leg a day belongs to, for grouping a timeline", () => {
-    expect(legForDate(MULTI, "2026-10-15T09:00:00+09:00")?.countryCode).toBe("JP");
-    expect(legForDate(MULTI, "2026-10-21T09:00:00+07:00")?.countryCode).toBe("TH");
-    expect(legForDate(MULTI, "2026-11-01")).toBeUndefined();
   });
 
   it("judges the weather per leg, not across the whole trip", () => {

@@ -34,6 +34,7 @@ export interface AppState {
 
 const STORAGE_KEY = "manifest.state.v2";
 const LEGACY_KEY = "manifest.state.v1";
+const UNREADABLE_KEY = "manifest.state.v2.unreadable";
 
 function id(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -61,12 +62,24 @@ export function tripItems(state: AppState, tripId: string): TripItem[] {
 }
 
 /**
+ * Loading and saving go through here, so nothing in it may stop either: if
+ * building the checklists fails, the trip keeps the checklist it has.
+ */
+function withGeneratedChecklists(state: AppState): AppState {
+  try {
+    return generateChecklists(state);
+  } catch {
+    return state;
+  }
+}
+
+/**
  * Generated entries are added if missing, and an untouched one the trip no
  * longer produces is retired: move the dates and "Layers for 16–22°C" gives
  * way to the new range instead of sitting beside it. A ticked box or an
  * assignment is someone's work, so that entry is never removed or overwritten.
  */
-function withGeneratedChecklists(state: AppState): AppState {
+function generateChecklists(state: AppState): AppState {
   const trip = activeTrip(state);
   if (!trip) return state;
 
@@ -132,11 +145,38 @@ function migrateLegacy(raw: string): AppState | undefined {
   }
 }
 
+/**
+ * Stored text that could not be opened. The app then starts empty, and its
+ * next save would write over the only copy of every trip, so the text is kept:
+ * under its own key, and here for the session in case that copy failed.
+ */
+let unreadable: string | undefined;
+/** No copy of the stored text could be kept, so it is the only one there is. */
+let storedIsOnlyCopy = false;
+
+function keepUnreadable(raw: string | null): void {
+  if (!raw) return;
+  unreadable = raw;
+  try {
+    // The first copy is the one kept: a later failed load never replaces it.
+    // Different text then has no copy, so saving leaves it where it is.
+    const kept = window.localStorage.getItem(UNREADABLE_KEY);
+    if (!kept) window.localStorage.setItem(UNREADABLE_KEY, raw);
+    else if (kept !== raw) storedIsOnlyCopy = true;
+  } catch {
+    // Most likely storage is full, since the copy doubles what is kept. Saving
+    // then leaves the stored text alone, and the session works from memory
+    // the way it does in private mode.
+    storedIsOnlyCopy = true;
+  }
+}
+
 function read(): AppState {
   if (typeof window === "undefined") return emptyState();
 
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppState>;
       if (Array.isArray(parsed.trips)) {
@@ -157,6 +197,9 @@ function read(): AppState {
       }
     }
 
+    // Anything stored under the current key that reaches here was not loaded.
+    keepUnreadable(raw);
+
     const legacy = window.localStorage.getItem(LEGACY_KEY);
     if (legacy) {
       const migrated = migrateLegacy(legacy);
@@ -165,13 +208,14 @@ function read(): AppState {
 
     return emptyState();
   } catch {
+    keepUnreadable(raw);
     // A corrupt store should never leave the app blank.
     return emptyState();
   }
 }
 
 function write(state: AppState): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || storedIsOnlyCopy) return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
@@ -216,11 +260,61 @@ export function wipeEverything(): void {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
       window.localStorage.removeItem(LEGACY_KEY);
+      window.localStorage.removeItem(UNREADABLE_KEY);
     } catch {
       // A blocked store is already empty for our purposes.
     }
   }
+  unreadable = undefined;
+  storedIsOnlyCopy = false;
   set(emptyState());
+}
+
+/**
+ * Trips that were stored but could not be opened, for a notice that offers
+ * them for export. The kept copy if there is one, else the session's own.
+ * Equal text on every call, so it works as a useSyncExternalStore snapshot.
+ */
+export function unreadableCopy(): string | undefined {
+  try {
+    // Loading is what finds the text, so asking before the app has loaded
+    // still gets the answer.
+    if (typeof window !== "undefined") getSnapshot();
+    const kept = typeof window === "undefined" ? null : window.localStorage.getItem(UNREADABLE_KEY);
+    return kept ?? unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+
+/** The unreadable copy has been dealt with: it goes, and saving resumes. */
+export function discardUnreadableCopy(): void {
+  let newer: string | undefined;
+  try {
+    if (typeof window !== "undefined") {
+      const kept = window.localStorage.getItem(UNREADABLE_KEY);
+      // Text this session could not open, held back behind an older copy.
+      if (kept && unreadable !== kept) newer = unreadable;
+      window.localStorage.removeItem(UNREADABLE_KEY);
+    }
+  } catch {
+    // A blocked store has nothing to remove.
+  }
+  unreadable = undefined;
+  storedIsOnlyCopy = false;
+  // The held-back text takes the freed key and is offered next.
+  if (newer) keepUnreadable(newer);
+  // Saving the current state also tells every subscriber the copy has gone.
+  set(getSnapshot());
+}
+
+/**
+ * True while saving is held back to protect unreadable trips: changes made
+ * meanwhile last only until the app is closed, so the notice should say so.
+ */
+export function savingPaused(): boolean {
+  if (typeof window !== "undefined") getSnapshot();
+  return storedIsOnlyCopy;
 }
 
 /** Roughly what this trip data costs on disk, for the storage indicator. */
@@ -548,13 +642,6 @@ export function cachedAdvice(state: AppState, tripId: string, key: string): Advi
   return (state.advice ?? []).find((entry) => entry.tripId === tripId && entry.key === key)?.result;
 }
 
-export function clearAdvice(tripId: string): void {
-  mutate((current) => ({
-    ...current,
-    advice: (current.advice ?? []).filter((entry) => entry.tripId !== tripId),
-  }));
-}
-
 export function setChecklistDone(entryId: string, done: boolean): void {
   mutate((current) => ({
     ...current,
@@ -597,16 +684,6 @@ export function removeChecklistEntry(entryId: string): void {
   mutate((current) => ({
     ...current,
     checklist: current.checklist.filter((entry) => entry.id !== entryId),
-  }));
-}
-
-/** Replaces everything, for a trip opened from a share link. */
-export function importTrip(trip: Trip, items: TripItem[]): void {
-  mutate((current) => ({
-    ...current,
-    trips: [...current.trips.filter((existing) => existing.id !== trip.id), trip],
-    activeTripId: trip.id,
-    items: [...current.items.filter((item) => item.tripId !== trip.id), ...items],
   }));
 }
 

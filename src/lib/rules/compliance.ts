@@ -1,3 +1,4 @@
+import { formatCalendarDate } from "../datetime";
 import type { Flag, Traveler } from "../domain/types";
 import { getCountry } from "../reference/countries";
 import {
@@ -16,6 +17,10 @@ import {
 } from "./shared";
 
 const VERIFY_NOTE = "the destination's embassy or official immigration site";
+
+function isOwnCountry(traveler: Traveler, destination: string): boolean {
+  return traveler.passportCountry.trim().toUpperCase() === destination.toUpperCase();
+}
 
 export function entryRequirements(
   ctx: RuleContext,
@@ -50,6 +55,13 @@ export function entryRequirements(
         continue;
       }
 
+      // Your own country lets you in: no visa, no authorisation and no months
+      // of validity beyond the trip. The passport still has to outlast it.
+      if (isOwnCountry(traveler, destination)) {
+        if (!strictest.has(traveler.id)) strictest.set(traveler.id, { months: 0, countryName });
+        continue;
+      }
+
       const requirement = provider.lookup(traveler.passportCountry, destination);
 
       if (requirement.outcome === "visa-required" || requirement.outcome === "e-visa") {
@@ -58,11 +70,11 @@ export function entryRequirements(
           severity: "critical",
           category: "compliance",
           title: `${traveler.name} needs a visa for ${countryName}`,
-          detail: `${VISA_OUTCOME_LABELS[requirement.outcome]} on a ${
-            traveler.passportCountry
-          } passport.${requirement.notes ? ` ${requirement.notes}` : ""} Reference data last checked ${
-            requirement.lastVerified
-          }.`,
+          detail: `${VISA_OUTCOME_LABELS[requirement.outcome]} on a passport from ${
+            getCountry(traveler.passportCountry)?.name ?? traveler.passportCountry
+          }.${requirement.notes ? ` ${requirement.notes}` : ""} Checked ${formatCalendarDate(
+            requirement.lastVerified,
+          )}.`,
           itemIds: [],
           verifyWith: VERIFY_NOTE,
         });
@@ -95,7 +107,7 @@ export function entryRequirements(
           id: `authorisation:${traveler.id}:${destination}`,
           severity: "warning",
           category: "compliance",
-          title: `${countryName} requires ${requirement.authorisation}`,
+          title: `${countryName}: ${requirement.authorisation}`,
           detail: `This is separate from a visa and is easy to miss. Arrange it for ${traveler.name} before departure.`,
           itemIds: [],
           verifyWith: VERIFY_NOTE,
@@ -140,7 +152,9 @@ function passportValidity(
 ): Flag | undefined {
   // No expiry on file is a gap in what we know, not a passport about to
   // lapse. Reading it as one produced a critical flag reading "Invalid Date".
-  if (!hasDate(traveler.passportExpiry)) {
+  // One written another way (22 Jun 2027 in a hand-edited backup) counts as
+  // missing too: Date reads it in the phone's zone, which can move the day.
+  if (!hasDate(traveler.passportExpiry) || !/^\d{4}-\d{2}-\d{2}/.test(traveler.passportExpiry)) {
     return {
       id: `passport-expiry-missing:${traveler.id}`,
       severity: "info",
@@ -154,10 +168,16 @@ function passportValidity(
     };
   }
 
-  const requiredUntil = new Date(tripEnd);
-  requiredUntil.setMonth(requiredUntil.getMonth() + requiredMonths);
+  // A trip end written any other way (22/12/2026 in a hand-edited backup) is
+  // not known yet, like a missing date: there is nothing to check against.
+  const tripEndDate = tripEnd.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  if (!tripEndDate) return undefined;
 
-  if (Date.parse(traveler.passportExpiry) >= requiredUntil.getTime()) return undefined;
+  // Calendar dates only, so the phone's time zone cannot change the answer.
+  // A passport that expires on the required day itself is enough.
+  const requiredUntil = addMonths(tripEndDate, requiredMonths);
+  const expires = traveler.passportExpiry.slice(0, 10);
+  if (expires >= requiredUntil) return undefined;
 
   return {
     id: `passport:${traveler.id}:${countryName}`,
@@ -167,14 +187,26 @@ function passportValidity(
     detail:
       requiredMonths > 0
         ? `${countryName} wants ${requiredMonths} months of validity beyond your stay: that means valid until ${formatDay(
-            requiredUntil.toISOString(),
-          )}, but this passport expires ${formatDay(traveler.passportExpiry)}.`
-        : `The passport expires ${formatDay(
-            traveler.passportExpiry,
-          )}, before the trip ends on ${formatDay(tripEnd)}.`,
+            requiredUntil,
+          )}, but this passport expires ${formatDay(expires)}.`
+        : `The passport expires ${formatDay(expires)}, before the trip ends on ${formatDay(tripEnd)}.`,
     itemIds: [],
     verifyWith: VERIFY_NOTE,
   };
+}
+
+/**
+ * Months added on the calendar, keeping the day where the month has it: six
+ * months after 31 August is 28 February (29 in a leap year), not 3 March.
+ */
+function addMonths(date: string, months: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const index = year * 12 + month - 1 + months;
+  const targetYear = Math.floor(index / 12);
+  const targetMonth = (index % 12) + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${targetYear}-${pad(targetMonth)}-${pad(Math.min(day, lastDay))}`;
 }
 
 export function healthAdvisories(ctx: RuleContext): Flag[] {
@@ -286,6 +318,7 @@ export function visaAssistance(
     }
 
     const steps = destinations.flatMap((destination) => {
+      if (isOwnCountry(traveler, destination)) return [];
       const requirement = provider.lookup(traveler.passportCountry, destination);
       const countryName = getCountry(destination)?.name ?? destination;
       const window = windowForCountry(trip, destination);

@@ -157,7 +157,7 @@ export function bookingMismatches({ items }: RuleContext): Flag[] {
   // name problem to fix, however many bookings it spans.
   if (variants.size > 1) {
     const spellings = [...variants.values()].map(
-      (group) => `"${group[0].travelerName}" on ${group[0].title}`,
+      (group) => `“${group[0].travelerName}” on ${group[0].title}`,
     );
 
     flags.push({

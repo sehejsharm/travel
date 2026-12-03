@@ -123,4 +123,31 @@ describe("a trip without dates", () => {
     expect(without.some((entry) => entry.category === "compliance")).toBe(false);
     expect(without.length).toBeLessThan(withDates.length);
   });
+
+  // Table 5 of the review, the rows with dates skipped: every pair, asked or not.
+  it.each([
+    ["IN", "ID", false],
+    ["IN", "JP", true],
+    ["US", "GB", false],
+    ["IN", "AE", false],
+    ["FR", "JP", true],
+    ["US", "JP", false],
+    ["JP", "JP", false],
+    ["", "JP", false],
+  ])("says nothing about entry for a %s passport to %s (visa help asked: %s)", (passport, destination, asked) => {
+    const flags = runChecks(
+      {
+        ...base,
+        datesTbd: true,
+        destinationCountries: [destination],
+        travelers: [
+          { id: "tr1", name: "Sehej", passportCountry: passport, passportExpiry: "2031-05-01", needsVisaHelp: asked },
+        ],
+      },
+      [],
+      new Date("2026-09-16"),
+    );
+
+    expect(flags.filter((entry) => entry.category === "compliance")).toEqual([]);
+  });
 });

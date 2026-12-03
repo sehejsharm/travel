@@ -1,5 +1,5 @@
-import type { AppState } from "./state";
-import { emptyState, getSnapshot, replaceState } from "./state";
+import type { AppState, CachedAdvice } from "./state";
+import { getSnapshot, replaceState } from "./state";
 
 /**
  * Everything lives in this browser's storage, which means one "clear site
@@ -68,7 +68,7 @@ export function restore(backup: Backup, mode: RestoreMode): void {
     trips,
     items: mergeById(current.items, backup.state.items),
     checklist: mergeById(current.checklist, backup.state.checklist),
-    advice: [...(current.advice ?? []), ...(backup.state.advice ?? [])],
+    advice: mergeAdvice(current.advice ?? [], backup.state.advice ?? []),
     activeTripId: backup.state.activeTripId || current.activeTripId,
     // Merging keeps what is on the device, including someone out on their own,
     // for as long as the merged trip still has them in a group (see tidy()).
@@ -84,4 +84,13 @@ function mergeById<T extends { id: string }>(current: T[], incoming: T[]): T[] {
   return [...byId.values()];
 }
 
-export { emptyState };
+/**
+ * Saved suggestions have no id: there is one per trip and question, so that
+ * pair is what matches. Merging the same file twice then keeps one, not two.
+ */
+function mergeAdvice(current: CachedAdvice[], incoming: CachedAdvice[]): CachedAdvice[] {
+  const question = (entry: CachedAdvice) => JSON.stringify([entry.tripId, entry.key]);
+  const byQuestion = new Map(current.map((entry) => [question(entry), entry]));
+  for (const entry of incoming) byQuestion.set(question(entry), entry);
+  return [...byQuestion.values()];
+}

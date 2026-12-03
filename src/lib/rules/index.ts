@@ -72,7 +72,15 @@ export function runChecks(trip: Trip, items: TripItem[], now = new Date()): Flag
   const ctx: RuleContext = { trip, items, now };
   const active = trip.datesTbd ? RULES.filter((rule) => !NEEDS_DATES.includes(rule)) : RULES;
 
-  return active.flatMap((rule) => rule(ctx)).sort(
-    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
-  );
+  return active
+    .flatMap((rule) => {
+      // A check that throws hides only its own findings. Left to escape, it
+      // took every other check with it, and on load the whole store.
+      try {
+        return rule(ctx);
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }

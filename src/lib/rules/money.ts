@@ -1,5 +1,6 @@
 import type { Flag, ItemCategory, Trip, TripItem } from "../domain/types";
-import { convert, formatMoney } from "../reference/fx";
+import { getCountry } from "../reference/countries";
+import { convert, formatMoney, isKnownCurrency } from "../reference/fx";
 import { daysBetween, formatDay, type RuleContext } from "./shared";
 
 export interface BudgetLine {
@@ -22,11 +23,21 @@ export interface BudgetRollup {
 const CATEGORY_ORDER: ItemCategory[] = ["booking", "activity", "place", "purchase"];
 
 /**
+ * The money a trip's budget is counted in: the target's own, else the home
+ * country's when the bundled rates can convert into it, and US dollars only
+ * when neither is known.
+ */
+export function budgetCurrency(trip: Trip): string {
+  const home = getCountry(trip.homeCountry)?.currency;
+  return trip.budgetTarget?.currency ?? (home && isKnownCurrency(home) ? home : "USD");
+}
+
+/**
  * The budget builds itself from whatever has been filed, so items with no
  * price are counted separately rather than silently treated as zero.
  */
 export function rollUpBudget(trip: Trip, items: TripItem[]): BudgetRollup {
-  const currency = trip.budgetTarget?.currency ?? "USD";
+  const currency = budgetCurrency(trip);
   const lines = new Map<ItemCategory, BudgetLine>(
     CATEGORY_ORDER.map((category) => [category, { category, planned: 0, actual: 0 }]),
   );
