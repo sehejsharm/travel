@@ -275,7 +275,9 @@ export function CostFields({
             aria-invalid={currencyError ? true : undefined}
             onChange={(event) => onCurrency(event.target.value)}
           >
-            <option value="">—</option>
+            <option value="">No currency</option>
+            {/* A code the extractor filed that the list lacks, so the select shows what Save keeps. */}
+            {currency && !CURRENCIES.includes(currency) && <option value={currency}>{currency}</option>}
             {CURRENCIES.map((code) => (
               <option key={code} value={code}>
                 {code}

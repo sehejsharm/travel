@@ -2,19 +2,34 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { PlaceRef, TripItem } from "@/lib/domain/types";
+import type { ItemCategory, PlaceRef, TripItem } from "@/lib/domain/types";
 import { haversineKm } from "@/lib/geo";
+import { bookingIcon, type IconName } from "@/lib/icons";
 import { mapEmbedForPlaces, mapEmbedUrl, openInMapsUrl } from "@/lib/maps";
 import { BorderlessButton, PrimaryButton } from "./form";
+import { LineIcon } from "./line-icon";
 import { BORDERLESS_BUTTON_CLASSES, PRIMARY_BUTTON_CLASSES } from "./styles";
-import { Card, Chip, EmptyState } from "./ui";
+import { Card, EmptyState } from "./ui";
 
-const CATEGORY_TONE: Record<string, string> = {
-  booking: "bg-accent",
-  activity: "bg-teal",
-  place: "bg-ink-faint",
-  purchase: "bg-warning",
+// Each place's kind as a line icon in the text's own grey, beside its name:
+// colour is kept for what to tap and what is done, not for telling kinds apart.
+const CATEGORY_ICON: Record<ItemCategory, IconName> = {
+  booking: "suitcase",
+  activity: "ticket",
+  place: "compass",
+  purchase: "bag",
 };
+
+const LEGEND: { category: ItemCategory; label: string }[] = [
+  { category: "booking", label: "Bookings" },
+  { category: "activity", label: "Activities" },
+  { category: "place", label: "Places" },
+  { category: "purchase", label: "Purchases" },
+];
+
+function iconFor(item: TripItem): IconName {
+  return item.category === "booking" ? bookingIcon(item.bookingKind) : CATEGORY_ICON[item.category];
+}
 
 export function TripMap({
   items,
@@ -113,12 +128,7 @@ export function TripMap({
                   onClick={() => setFocused(active ? null : item)}
                   className="press flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
                 >
-                  <span
-                    className={`h-3 w-3 shrink-0 rounded-full ${
-                      CATEGORY_TONE[item.category] ?? "bg-ink-faint"
-                    }`}
-                    aria-hidden="true"
-                  />
+                  <LineIcon name={iconFor(item)} className="shrink-0 text-ink-soft" />
                   <span className="min-w-0">
                     <span className="block truncate text-headline">{item.title}</span>
                     <span className="block truncate text-footnote text-ink-soft">
@@ -154,11 +164,14 @@ export function TripMap({
         })}
       </ul>
 
-      <div className="flex flex-wrap gap-2">
-        <Chip tone="accent">Bookings</Chip>
-        <Chip tone="ok">Activities</Chip>
-        <Chip>Places</Chip>
-      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-footnote text-ink-soft">
+        {LEGEND.map(({ category, label }) => (
+          <li key={category} className="flex items-center gap-1">
+            <LineIcon name={CATEGORY_ICON[category]} size={16} />
+            {label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -37,6 +37,9 @@ const CATEGORIES: { value: ItemCategory; label: string }[] = [
 
 const BOOKING_KINDS: BookingKind[] = ["flight", "lodging", "rail", "car", "tour", "other"];
 
+// The price fields' ids, so a refused Save can put the cursor in the one to fix.
+const COST_ID = "item-editor";
+
 interface Draft {
   title: string;
   category: ItemCategory;
@@ -113,7 +116,16 @@ function ItemEditorForm({
     return offsetForCountry(placeFor(draft.placeName)?.countryCode ?? item.place?.countryCode);
   }
 
+  // A price that cannot be filed is said, as on the Add screen, and never dropped.
+  const price = readCost(draft.costAmount, draft.costCurrency);
+
   function save() {
+    if (price.problem) {
+      const field = price.problem === "amount" ? "costAmount" : "costCurrency";
+      document.getElementById(`${COST_ID}-${field}`)?.focus();
+      return;
+    }
+
     const startOffset = offsetFor(item.startsAt);
     const startsAt = fromLocalInput(draft.startsAt, startOffset);
     // An end before the start is a typo, not an intention.
@@ -122,8 +134,7 @@ function ItemEditorForm({
 
     const place = placeFor(draft.placeName);
 
-    // A price that is not a number, or has no currency, is left off.
-    const { cost } = readCost(draft.costAmount, draft.costCurrency);
+    const { cost } = price;
 
     updateItem(item.id, {
       title: draft.title.trim() || item.title,
@@ -265,6 +276,9 @@ function ItemEditorForm({
           onAmount={(value) => set("costAmount", value)}
           onCurrency={(value) => set("costCurrency", value)}
           onStatus={(value) => set("costStatus", value)}
+          amountError={price.problem === "amount" ? "Not an amount" : undefined}
+          currencyError={price.problem === "currency" ? "Pick a currency" : undefined}
+          idPrefix={COST_ID}
         />
 
         <ConfirmationField
