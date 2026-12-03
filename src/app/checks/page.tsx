@@ -140,7 +140,7 @@ function ChecksScreenInner() {
       />
 
       {/* grid-cols-1 is a minmax(0, 1fr) track, so a panel can never be wider than the screen. */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Checklist
           tripId={trip.id}
           title="Pre-trip tasks"

@@ -309,8 +309,8 @@ describe("the Checks screen", () => {
     expect(html).not.toMatch(/aria-pressed="(true|false)"[^>]*>(Everyone|Nobody yet)</);
   });
 
-  it("keeps both panels inside a zero-minimum track, so neither runs past the screen", () => {
-    expect(show()).toContain('class="grid grid-cols-1 gap-4 lg:grid-cols-2"');
+  it("keeps both panels inside a zero-minimum track, each its own height, so neither runs past the screen", () => {
+    expect(show()).toContain('class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2"');
   });
 
   it("edges an unticked box in the field-edge token", () => {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { ItemCategory, PlaceRef, TripItem } from "@/lib/domain/types";
+import { CATEGORY_LABELS, type ItemCategory, type PlaceRef, type TripItem } from "@/lib/domain/types";
 import { haversineKm } from "@/lib/geo";
 import { bookingIcon, type IconName } from "@/lib/icons";
 import { mapEmbedForPlaces, mapEmbedUrl, openInMapsUrl } from "@/lib/maps";
@@ -19,13 +19,6 @@ const CATEGORY_ICON: Record<ItemCategory, IconName> = {
   place: "compass",
   purchase: "bag",
 };
-
-const LEGEND: { category: ItemCategory; label: string }[] = [
-  { category: "booking", label: "Bookings" },
-  { category: "activity", label: "Activities" },
-  { category: "place", label: "Places" },
-  { category: "purchase", label: "Purchases" },
-];
 
 function iconFor(item: TripItem): IconName {
   return item.category === "booking" ? bookingIcon(item.bookingKind) : CATEGORY_ICON[item.category];
@@ -121,12 +114,12 @@ export function TripMap({
             <li key={item.id}>
               <Card
                 as="div"
-                className={`flex items-center gap-3 p-3 ${active ? "border-accent" : ""}`}
+                className={`flex flex-wrap items-center gap-3 p-3 ${active ? "border-accent" : ""}`}
               >
                 <button
                   type="button"
                   onClick={() => setFocused(active ? null : item)}
-                  className="press flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                  className="press flex min-h-11 min-w-0 grow basis-48 items-center gap-3 text-left"
                 >
                   <LineIcon name={iconFor(item)} className="shrink-0 text-ink-soft" />
                   <span className="min-w-0">
@@ -165,10 +158,10 @@ export function TripMap({
       </ul>
 
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-footnote text-ink-soft">
-        {LEGEND.map(({ category, label }) => (
+        {(Object.keys(CATEGORY_ICON) as ItemCategory[]).map((category) => (
           <li key={category} className="flex items-center gap-1">
             <LineIcon name={CATEGORY_ICON[category]} size={16} />
-            {label}
+            {CATEGORY_LABELS[category]}
           </li>
         ))}
       </ul>

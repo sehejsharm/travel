@@ -326,7 +326,7 @@ function DayHeader({
             {rest.join(" ")}
           </span>
         </h3>
-        <p className="truncate text-footnote text-ink-soft tabular">
+        <p className="text-footnote text-ink-soft tabular">
           {booking && (
             <LineIcon name={bookingIcon(booking.bookingKind)} size={16} className="mr-1 inline-block align-middle" />
           )}

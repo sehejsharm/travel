@@ -122,9 +122,9 @@ function glyph(name: IconName): string {
   return renderToStaticMarkup(createElement(LineIcon, { name })).match(/<g[^>]*>(.*)<\/g>/)![1];
 }
 
-/** The line under each day's heading, in order. */
+/** The line under each day's heading, in order: it wraps, never cut off with an ellipsis on a phone. */
 function metaLines(html: string): string[] {
-  return [...html.matchAll(/<p class="truncate[^"]*">(.*?)<\/p>/g)].map((match) => match[1]);
+  return [...html.matchAll(/<p class="text-footnote text-ink-soft tabular">(.*?)<\/p>/g)].map((match) => match[1]);
 }
 
 describe("a day with a booking", () => {

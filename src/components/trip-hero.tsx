@@ -99,10 +99,10 @@ export function TripHero({
           </ul>
         )}
 
-        <div className="mt-5 flex items-center gap-4 border-t border-white/15 pt-4">
+        <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-white/15 pt-4">
           <ReadyRing readiness={readiness} />
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 grow basis-32">
             <p className="text-subheadline font-medium">
               {critical > 0 ? (
                 `${critical} thing${critical === 1 ? "" : "s"} to fix before you fly`
@@ -122,7 +122,7 @@ export function TripHero({
                 "Nothing blocking: you are clear to fly"
               )}
             </p>
-            <p className="mt-1 text-footnote text-white tabular">
+            <p className="mt-1 text-pretty text-footnote text-white tabular">
               {readiness.done}/{readiness.total} done
               {/* The hero counts criticals once, as the headline; warnings get the same words as their Checks group. */}
               {readiness.warningOpen > 0 && ` · ${readiness.warningOpen} worth a look`}

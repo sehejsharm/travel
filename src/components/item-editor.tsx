@@ -321,7 +321,7 @@ function ItemEditorForm({
               onClose();
             }}
           >
-            {confirmDelete ? "Tap again to delete it" : "Delete this item"}
+            {confirmDelete ? `Tap again to delete “${item.title}”` : "Delete this item"}
           </DestructiveButton>
         </div>
       </div>

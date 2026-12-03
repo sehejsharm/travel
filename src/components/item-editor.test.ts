@@ -217,7 +217,7 @@ describe("the item sheet's delete", () => {
     remove.press!();
     const html = again(onClose);
 
-    expect(buttonClass(html, "Tap again to delete it")).toContain(DESTRUCTIVE_BUTTON_CLASSES);
+    expect(buttonClass(html, "Tap again to delete “Senso-ji”")).toContain(DESTRUCTIVE_BUTTON_CLASSES);
     expect(removeItem).not.toHaveBeenCalled();
 
     remove.press!();

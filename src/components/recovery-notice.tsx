@@ -19,7 +19,7 @@ export function RecoveryNotice() {
 
   return (
     <Card className="flex flex-col gap-3 p-4">
-      <p className="status-critical text-headline text-critical">
+      <p className="status-critical text-headline text-critical text-pretty">
         Your trips could not be opened. Download them before you change anything.
       </p>
       {paused && (

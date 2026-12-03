@@ -70,7 +70,7 @@
 
   /* Derived: the page and the card, see-through. */
   --material: rgba(243, 247, 246, 0.72);
-  --material-thick: rgba(255, 255, 255, 0.8);
+  --material-thick: rgba(255, 255, 255, 0.9);
 
   /* Derived: a booked date's tile, solid ink with a white number (17.6:1). */
   --booked: var(--ink);
@@ -419,7 +419,8 @@ body {
   /* Balanced, so a heading on a phone never ends on one stranded word. */
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     text-wrap: balance;
   }
 }

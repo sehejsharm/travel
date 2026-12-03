@@ -55,12 +55,12 @@ describe("the trip map's kinds", () => {
     expect(html).toContain(iconBefore("Azulejo tiles", "bag"));
   });
 
-  it("keys all four kinds, purchases too, as icon and word with no coloured chips", () => {
+  it("keys all four kinds, purchases too, as icon and the filter chips' word, with no coloured chips", () => {
     const key = (name: IconName, label: string) =>
       `<li class="flex items-center gap-1">${renderToStaticMarkup(createElement(LineIcon, { name, size: 16 }))}${label}</li>`;
 
     expect(html).toContain(
-      `<ul class="flex flex-wrap gap-x-4 gap-y-2 text-footnote text-ink-soft">${key("suitcase", "Bookings")}${key("ticket", "Activities")}${key("compass", "Places")}${key("bag", "Purchases")}</ul>`,
+      `<ul class="flex flex-wrap gap-x-4 gap-y-2 text-footnote text-ink-soft">${key("suitcase", "Bookings")}${key("ticket", "Things to do")}${key("compass", "Places to visit")}${key("bag", "Stuff to buy")}</ul>`,
     );
     expect(html).not.toContain("rounded-badge");
   });

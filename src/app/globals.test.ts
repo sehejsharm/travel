@@ -146,6 +146,22 @@ describe.each(Object.entries(MODES))("the palette in %s mode", (_, mode) => {
     expect(short).toEqual([]);
   });
 
+  it("keeps text at 7:1 on a sheet, which sits over the page and its dimming", () => {
+    // sheet.tsx: the page under a 45% black backdrop, then the sheet's material.
+    const sheet: Rgba[] = [colour(mode, "bg"), [0, 0, 0, 0.45], colour(mode, "material-thick")];
+    const short = [
+      ["ink", sheet],
+      ["ink-soft", sheet],
+      // The sheet's Cancel: a secondary button, primary-hue words on the thin wash.
+      ["accent-strong", [...sheet, colour(mode, "accent-soft")]],
+    ]
+      .map(([text, under]) => [text, contrast(colour(mode, text as string), under as Rgba[])] as const)
+      .filter(([, ratio]) => ratio < 7)
+      .map(([text, ratio]) => `${text}: ${ratio.toFixed(2)}`);
+
+    expect(short).toEqual([]);
+  });
+
   it("highlights selected text so it stands out from the page and a card", () => {
     const token = rule("::selection").match(/background: var\(--([\w-]+)\)/)![1];
     for (const base of ["bg", "surface"]) {

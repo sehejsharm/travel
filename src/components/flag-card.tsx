@@ -89,7 +89,7 @@ export function FlagCard({
   const assignee = task?.done && travelers.find((traveler) => traveler.id === task.assigneeId)?.name;
 
   return (
-    <li className="flex gap-3 px-4 py-4" style={{ "--i": index } as React.CSSProperties}>
+    <li className="flex gap-3 px-4 py-4 hover:bg-surface-2 first:rounded-t-card last:rounded-b-card" style={{ "--i": index } as React.CSSProperties}>
       {task && (
         <Checkbox
           checked={task.done}
