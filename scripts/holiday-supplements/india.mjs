@@ -3,8 +3,8 @@
  * the national days, Good Friday, Christmas and some state days, but nothing
  * on the Hindu or Islamic calendars).
  *
- * Every date is computed here, offline and deterministically, so the file
- * needs no package and works for any year:
+ * Every date is computed here, offline and deterministically, with no
+ * calendar or astronomy package, so it works for any year:
  *
  * - Hindu festivals follow the lunisolar (amanta) calendar used by the
  *   standard almanacs: a tithi is each 12° the Moon gains on the Sun, a month
@@ -26,6 +26,7 @@
  * How the dates were checked against published ones is in
  * docs/holiday-dates.md.
  */
+import { addDays } from "./festivals.mjs";
 
 const SOURCE =
   "Computed from the Hindu lunisolar and Islamic lunar calendars (Meeus, Astronomical Algorithms; " +
@@ -52,11 +53,6 @@ function jdOfDate(iso) {
 
 function dateOfJd(jd) {
   return new Date(Math.floor((jd - UNIX_EPOCH_JD + IST) * DAY_MS)).toISOString().slice(0, 10);
-}
-
-function addDays(iso, days) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 /** TT − UT in seconds: the measured value to 2027, then Espenak and Meeus's model joined to it. */

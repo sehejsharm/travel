@@ -36,6 +36,7 @@
  * Deterministic and independent of the machine's time zone: instants are
  * Julian days (UT) and dates ISO strings built with Date.UTC.
  */
+import { addDays } from "./festivals.mjs";
 import { internals } from "./india.mjs";
 
 const { day: sunriseDay, lunations: drikLunations } = internals;
@@ -123,11 +124,6 @@ export function nepalDate(jd) {
 function nepalMidnight(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return Date.UTC(y, m - 1, d) / DAY_MS + UNIX_EPOCH_JD - NPT;
-}
-
-export function addDays(iso, days) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 const dayCache = new Map();

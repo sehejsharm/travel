@@ -24,7 +24,7 @@
  * strings handled with Date.UTC, and instants are Julian days.
  */
 import Holidays from "date-holidays";
-import { poyaNear } from "./festivals.mjs";
+import { addDays, poyaNear } from "./festivals.mjs";
 import { internals, lunarFestivalDays, udayaDays } from "./india.mjs";
 
 const { lunations, tithi, sankrantiIn, day, dateOfJd, places } = internals;
@@ -41,11 +41,6 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 const longDate = (iso) => `${Number(iso.slice(8, 10))} ${MONTH_NAMES[Number(iso.slice(5, 7)) - 1]}`;
-
-function addDays(iso, days) {
-  const [year, month, date] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
-}
 
 const inYear = (year) => (iso) => iso.startsWith(`${year}-`);
 

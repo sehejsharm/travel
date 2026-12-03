@@ -11,6 +11,7 @@ import supplements, {
   thaiEntries,
   thingyan,
 } from "../../../scripts/holiday-supplements/theravada.mjs";
+import { datesOf, mismatches, type Table } from "./holiday-test-helpers";
 
 /**
  * The Buddhist calendars of Thailand, Laos, Cambodia and Myanmar
@@ -33,30 +34,6 @@ function addDays(iso: string, days: number): string {
 function weekday(iso: string): number {
   const [year, month, day] = iso.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-}
-
-/** [name, ...dates]: published dates, each of which the rule must give. */
-type Table = [name: string, ...dates: string[]][];
-
-function mismatches(entriesOf: (year: number) => Entry[], table: Table): string[] {
-  const out: string[] = [];
-  for (const [name, ...dates] of table) {
-    for (const date of dates) {
-      const got = entriesOf(Number(date.slice(0, 4)))
-        .filter((entry) => entry.name === name)
-        .map((entry) => entry.date);
-      if (!got.includes(date)) out.push(`${name}: wanted ${date}, got ${got.join(" and ") || "nothing"}`);
-    }
-  }
-  return out;
-}
-
-/** Every date a name has in a year, sorted. */
-function datesOf(entriesOf: (year: number) => Entry[], name: string, year: number): string[] {
-  return entriesOf(year)
-    .filter((entry) => entry.name === name)
-    .map((entry) => entry.date)
-    .sort();
 }
 
 const thai = (year: number) => thaiEntries(year) as Entry[];

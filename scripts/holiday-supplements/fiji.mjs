@@ -22,20 +22,12 @@
  *
  * Deterministic and independent of the machine's time zone: Date.UTC only.
  */
+import { addDays, weekdayOf as weekday } from "./festivals.mjs";
 
-const DAY_MS = 86_400_000;
 const ESTIMATE = "Estimated: the Cabinet sets the day each year, usually a Monday or Friday near it";
 
 function ymd(year, month, day) {
   return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
-}
-
-function weekday(iso) {
-  return new Date(`${iso}T00:00:00Z`).getUTCDay();
-}
-
-function addDays(iso, days) {
-  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 /**

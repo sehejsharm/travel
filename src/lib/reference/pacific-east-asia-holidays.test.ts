@@ -24,6 +24,8 @@ import supplements, {
   ukOfficialBirthday,
   weekday,
 } from "../../../scripts/holiday-supplements/pacific-east-asia.mjs";
+// datesOf here is daysOffOf: only the day-off kinds unless a set of kinds is passed.
+import { DAYS_OFF, daysOffOf as datesOf } from "./holiday-test-helpers";
 
 /**
  * The Pacific islands, Timor-Leste, Macau, North Korea, the Falkland Islands
@@ -39,15 +41,7 @@ const FROM = 2026;
 const TO = 2050;
 const LUNAR = "Lunar date, estimated: the official date can differ by a day.";
 const ISLAMIC = "Islamic lunar date, estimated: the official date can differ by a day";
-const DAYS_OFF = new Set(["public", "bank", "optional"]);
 const years = Array.from({ length: TO - FROM + 1 }, (_, index) => FROM + index);
-
-function datesOf(entriesOf: EntriesOf, name: string | RegExp, year: number, kinds = DAYS_OFF): string[] {
-  return entriesOf(year)
-    .filter((entry) => (typeof name === "string" ? entry.name === name : name.test(entry.name)) && kinds.has(entry.kind))
-    .map((entry) => entry.date)
-    .sort();
-}
 
 /** Expects each [date, name] to be listed as a day off (any day-off kind). */
 function expectDaysOff(entriesOf: EntriesOf, published: [string, string][]) {

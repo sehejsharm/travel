@@ -23,6 +23,7 @@ import {
   monthCounts,
   newYear,
 } from "../../../scripts/holiday-supplements/_tibetan-calendar.mjs";
+import { mismatches, type Table } from "./holiday-test-helpers";
 
 /**
  * Nepal, Bhutan, Mongolia and Russia's Buddhist and regional days
@@ -32,7 +33,6 @@ import {
  */
 
 type Entry = { date: string; name: string; kind: string; note: string };
-type Table = [name: string, ...dates: string[]][];
 
 const FROM = 2026;
 const TO = 2050;
@@ -56,20 +56,6 @@ const nepal = cached(nepalEntries as (year: number) => Entry[]);
 const bhutan = cached(bhutanEntries as (year: number) => Entry[]);
 const mongolia = cached(mongoliaEntries as (year: number) => Entry[]);
 const russia = cached((year) => [...(russiaEntries(year) as Entry[]), ...(zulEntries(year) as Entry[])]);
-
-/** Mismatches as "name: wanted …, got …", so a failure says what moved. */
-function mismatches(entriesOf: (year: number) => Entry[], table: Table): string[] {
-  const out: string[] = [];
-  for (const [name, ...dates] of table) {
-    for (const date of dates) {
-      const got = entriesOf(Number(date.slice(0, 4)))
-        .filter((entry) => entry.name === name)
-        .map((entry) => entry.date);
-      if (!got.includes(date)) out.push(`${name}: wanted ${date}, got ${got.join(" and ") || "nothing"}`);
-    }
-  }
-  return out;
-}
 
 const datesOf = (entriesOf: (year: number) => Entry[], year: number, name: string) =>
   entriesOf(year)

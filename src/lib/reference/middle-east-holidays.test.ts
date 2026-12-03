@@ -20,6 +20,8 @@ import supplements, {
   uaeEntries,
   yemenEntries,
 } from "../../../scripts/holiday-supplements/middle-east.mjs";
+// datesOf here is daysOffOf: only the day-off kinds unless a set of kinds is passed.
+import { DAYS_OFF, daysOffOf as datesOf } from "./holiday-test-helpers";
 
 /**
  * The Middle East and Central Asia (scripts/holiday-supplements/middle-east.mjs
@@ -34,18 +36,10 @@ const FROM = 2026;
 const TO = 2050;
 const ISLAMIC = "Islamic lunar date, estimated: the official date can differ by a day";
 const SOLAR = "Solar date, estimated: the official date can differ by a day.";
-const DAYS_OFF = new Set(["public", "bank", "optional"]);
 const years = Array.from({ length: TO - FROM + 1 }, (_, index) => FROM + index);
 
 const EID_FITR = "End of Ramadan (Eid al-Fitr)";
 const EID_ADHA = "Feast of the Sacrifice (Eid al-Adha)";
-
-function datesOf(entriesOf: EntriesOf, name: string | RegExp, year: number, kinds = DAYS_OFF): string[] {
-  return (entriesOf(year) as Entry[])
-    .filter((entry) => (typeof name === "string" ? entry.name === name : name.test(entry.name)) && kinds.has(entry.kind))
-    .map((entry) => entry.date)
-    .sort();
-}
 
 /** The days off in a date range, whatever their names. */
 function daysOff(entriesOf: EntriesOf, from: string, to: string): string[] {

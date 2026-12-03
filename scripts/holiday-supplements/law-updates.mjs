@@ -39,7 +39,7 @@
  */
 import Holidays from "date-holidays";
 import { lunisolarDate } from "../build-holidays.mjs";
-import { addDays, easter, nthWeekday, orthodoxEaster, ymd } from "./festivals.mjs";
+import { addDays, easter, nthWeekday, orthodoxEaster, weekdayOf as weekday, ymd } from "./festivals.mjs";
 
 // ---------------------------------------------------------------------------
 // Dates.
@@ -49,11 +49,6 @@ const TO = 2050;
 const MON = 1;
 const THU = 4;
 const SAT = 6;
-
-function weekday(iso) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-}
 
 const isWeekend = (iso) => weekday(iso) === 0 || weekday(iso) === SAT;
 

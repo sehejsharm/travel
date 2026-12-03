@@ -23,6 +23,7 @@
  */
 import deltat from "astronomia/deltat";
 import solstice from "astronomia/solstice";
+import { addDays } from "./festivals.mjs";
 
 const DAY_MS = 86_400_000;
 const UNIX_EPOCH_JD = 2440587.5;
@@ -43,11 +44,6 @@ export const AFGHAN_MONTHS = [
 
 function isoOfMs(ms) {
   return new Date(ms).toISOString().slice(0, 10);
-}
-
-function addDays(iso, days) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return isoOfMs(Date.UTC(year, month - 1, day + days));
 }
 
 /** The equation of time (apparent minus mean solar time) in minutes, at a Julian day (UT). */

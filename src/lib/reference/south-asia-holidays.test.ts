@@ -13,6 +13,7 @@ import supplements, {
   thaiPongal,
   vishu,
 } from "../../../scripts/holiday-supplements/south-asia.mjs";
+import { datesOf, mismatches, type Table } from "./holiday-test-helpers";
 
 /**
  * Sri Lanka, Bangladesh, the Maldives and three Indian state days
@@ -22,7 +23,6 @@ import supplements, {
  */
 
 type Entry = { date: string; name: string; kind: string; note: string };
-type Table = [name: string, ...dates: string[]][];
 
 const FROM = 2026;
 const TO = 2050;
@@ -47,26 +47,6 @@ const lk = cached(sriLankaEntries as (year: number) => Entry[]);
 const bd = cached(bangladeshEntries as (year: number) => Entry[]);
 const mv = cached(maldivesEntries as (year: number) => Entry[]);
 const india = cached(indiaFixes as (year: number) => Entry[]);
-
-function mismatches(entriesOf: (year: number) => Entry[], table: Table): string[] {
-  const out: string[] = [];
-  for (const [name, ...dates] of table) {
-    for (const date of dates) {
-      const got = entriesOf(Number(date.slice(0, 4)))
-        .filter((entry) => entry.name === name)
-        .map((entry) => entry.date);
-      if (!got.includes(date)) out.push(`${name}: wanted ${date}, got ${got.join(" and ") || "nothing"}`);
-    }
-  }
-  return out;
-}
-
-function datesOf(entriesOf: (year: number) => Entry[], name: string, year: number): string[] {
-  return entriesOf(year)
-    .filter((entry) => entry.name === name)
-    .map((entry) => entry.date)
-    .sort();
-}
 
 const years = Array.from({ length: TO - FROM + 1 }, (_, index) => FROM + index);
 

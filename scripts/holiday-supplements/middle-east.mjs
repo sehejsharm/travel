@@ -37,6 +37,7 @@
  */
 import Holidays from "date-holidays";
 import { KABUL, TEHRAN, inGregorianYear, yearStart } from "./_solar-hijri.mjs";
+import { addDays, weekdayOf as weekday } from "./festivals.mjs";
 
 // ---------------------------------------------------------------------------
 // Shared pieces.
@@ -65,16 +66,6 @@ function isoOfMs(ms) {
 
 function ymd(year, month, day) {
   return isoOfMs(Date.UTC(year, month - 1, day));
-}
-
-function addDays(iso, days) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return ymd(year, month, day + days);
-}
-
-function weekday(iso) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
 /** The nth weekday of a month: 1 is the first, -1 the last. */

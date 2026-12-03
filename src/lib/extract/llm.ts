@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { logAnthropicFailure } from "../anthropic-log";
 import { paidFeaturesOff } from "../api/paid-switch";
 import type { BookingKind, ItemCategory, PlaceRef } from "../domain/types";
 import { groundPlace } from "../reference/places";
@@ -79,7 +80,7 @@ export async function extractFromImage(
       escalationReason: "Read straight from the image.",
     };
   } catch (error) {
-    logFailure(error);
+    logAnthropicFailure("Extraction", error);
     return null;
   }
 }
@@ -130,20 +131,8 @@ export async function extractWithLlm(
       escalationReason: reason,
     };
   } catch (error) {
-    logFailure(error);
+    logAnthropicFailure("Extraction", error);
     return null;
-  }
-}
-
-function logFailure(error: unknown): void {
-  if (error instanceof Anthropic.AuthenticationError) {
-    console.warn("Extraction skipped: credentials rejected.");
-  } else if (error instanceof Anthropic.RateLimitError) {
-    console.warn("Extraction skipped: rate limited.");
-  } else if (error instanceof Anthropic.APIError) {
-    console.warn(`Extraction failed (${error.status}): ${error.message}`);
-  } else {
-    console.warn("Extraction failed:", error);
   }
 }
 
