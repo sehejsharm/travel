@@ -67,7 +67,7 @@ export function DivertActiveView({
         action={
           // "Since" is a real time only against a real clock.
           !route.simulated && (
-            <Chip tone="accent">Since {wallClock(new Date(session.startedAt), route.offset)}</Chip>
+            <Chip>Since {wallClock(new Date(session.startedAt), route.offset)}</Chip>
           )
         }
       />

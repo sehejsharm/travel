@@ -21,25 +21,3 @@ export const STUB_PATH =
 
 /** The check, stroked over the stub in the background colour to read as cut out. */
 export const CHECK_PATH = "M19 32.5 26.5 40 43 23";
-
-export interface MarkColors {
-  /** The stub itself. */
-  fill: string;
-  /** The check torn through it — normally the background behind the mark. */
-  cut: string;
-}
-
-/** A standalone SVG string, for files that are not React (manifest, press kit). */
-export function markSvg({
-  size = 64,
-  fill = BRAND.accent,
-  cut = BRAND.ink,
-  background,
-  radius = 0,
-}: Partial<MarkColors> & { size?: number; background?: string; radius?: number } = {}): string {
-  const plate = background
-    ? `<rect width="64" height="64" rx="${radius}" fill="${background}"/>`
-    : "";
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}">${plate}<path d="${STUB_PATH}" fill="${fill}"/><path d="${CHECK_PATH}" fill="none" stroke="${cut}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-}

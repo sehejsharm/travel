@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/app-shell";
 import { ServiceWorker } from "@/components/service-worker";
 import { Splash } from "@/components/splash";
+import { PAGE_COLOURS } from "@/lib/appearance";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -33,8 +34,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f6f3" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1116" },
+    { media: "(prefers-color-scheme: light)", color: PAGE_COLOURS.light },
+    { media: "(prefers-color-scheme: dark)", color: PAGE_COLOURS.dark },
   ],
   width: "device-width",
   initialScale: 1,
@@ -49,11 +50,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/*
           Runs before first paint so the splash knows which of its two states
-          to show without React reading storage during render.
+          to show without React reading storage during render. Not on /share:
+          whoever opens a shared trip is nearly always new here, and the plan
+          they were sent should not wait behind the first-run hold.
+
+          It also applies a Light or Dark choice from More (manifest.theme;
+          none means match the phone) before anything is drawn, and points
+          the browser's bar at that mode's colour, so the bar follows a choice
+          that differs from the phone. React adds theme-color metas after this
+          script, at load and again on every route change, each holding its
+          media query's colour, so the bar is repainted whenever the head
+          changes. It reads data-theme each time, so a later choice on More
+          holds too; with no choice the metas keep their own colours.
         */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(!localStorage.getItem("manifest.state.v2"))document.documentElement.dataset.firstRun="true"}catch(e){}`,
+            __html: `try{if(!localStorage.getItem("manifest.state.v2")&&!/^\\/share(\\/|$)/.test(location.pathname))document.documentElement.dataset.firstRun="true";var theme=localStorage.getItem("manifest.theme");if(theme==="light"||theme==="dark")document.documentElement.dataset.theme=theme;var colours=${JSON.stringify(PAGE_COLOURS)},paint=function(){var colour=colours[document.documentElement.dataset.theme];if(colour)document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta){meta.setAttribute("content",colour)})};paint();new MutationObserver(paint).observe(document.head,{childList:true})}catch(e){}`,
           }}
         />
       </head>

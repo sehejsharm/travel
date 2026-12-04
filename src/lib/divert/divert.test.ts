@@ -32,13 +32,7 @@ import {
   wallClock,
 } from "./format";
 import { distanceM } from "./geometry";
-import {
-  activeDivert,
-  DIVERT_EXPIRES_MS,
-  divertedName,
-  groupStatus,
-  isDivertSession,
-} from "./index";
+import { activeDivert, divertedName, groupStatus } from "./index";
 import { categoriesFor, DIVERT_INTERESTS, dwellFor, interestsFor } from "./interests";
 import { DEMO_STOPS } from "./mock";
 import {
@@ -51,6 +45,7 @@ import {
   travellerWhereabouts,
 } from "./rejoin";
 import { anchorName, buildRoute, pickDay, routeForGroup, stopsFromItems } from "./route";
+import { DIVERT_EXPIRES_MS, isDivertSession } from "./session";
 import {
   findSpots,
   gazetteerPoint,
@@ -147,6 +142,15 @@ describe("divert spots", () => {
     expect(found.every((entry) => distanceM(REYKJAVIK, entry.point) < 700)).toBe(true);
     // Deterministic, so a stored one can be found again.
     expect(findSpots(REYKJAVIK, ["coffee", "food"], "Hallgrímskirkja")).toEqual(found);
+  });
+
+  it("says what a stand-in stands in for, then why, after a colon", () => {
+    const details = findSpots(REYKJAVIK, ["coffee", "sights", "food", "shopping", "rest"]).map(
+      (spot) => spot.detail,
+    );
+
+    expect(details).toContain("Stood in for a real café: nothing was looked up.");
+    for (const detail of details) expect(detail).toMatch(/^Stood in for a real \S+: nothing was looked up\.$/);
   });
 
   it("gives stand-ins placed from different spots different ids", () => {

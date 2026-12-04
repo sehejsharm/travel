@@ -33,19 +33,37 @@ export async function prepareImage(file: File): Promise<CaptureImage> {
   return { data, mediaType: "image/jpeg", previewUrl: dataUrl, name: file.name || "screenshot" };
 }
 
+const OFFLINE =
+  "You’re offline. Reading needs a connection. Your text is kept here, so tap Extract again when you’re back online, or use Fill in by hand now.";
+const OFFLINE_SCREENSHOT =
+  "You’re offline. Reading needs a connection. Your screenshot is kept here, so tap Read the screenshot again when you’re back online, or use Fill in by hand now.";
+const NO_ANSWER = "Our server didn’t answer. Try again in a minute.";
+
 export async function requestExtraction(body: {
   text?: string;
   source: SourceKind;
   image?: { data: string; mediaType: string };
 }): Promise<ExtractionResult> {
-  const response = await fetch("/api/extract", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch("/api/extract", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    // No answer at all. Every browser rejects with a TypeError here, each in
+    // its own words, so the kind of error is checked rather than its text.
+    if (error instanceof TypeError) throw new Error(body.image ? OFFLINE_SCREENSHOT : OFFLINE);
+    throw error;
+  }
 
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload?.error ?? "Extraction failed.");
+  // A timeout or an outage can answer with a web page instead of data.
+  const payload = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    throw new Error(typeof payload?.error === "string" ? payload.error : NO_ANSWER);
+  }
+  if (payload === undefined) throw new Error(NO_ANSWER);
   return payload as ExtractionResult;
 }
 

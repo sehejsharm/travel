@@ -1,4 +1,5 @@
 import { guard } from "@/lib/api/guard";
+import { paidFeaturesOff } from "@/lib/api/paid-switch";
 import { advise } from "@/lib/advisor";
 import { INTERESTS, MAX_INTERESTS } from "@/lib/advisor/interests";
 import type { Candidate } from "@/lib/advisor/types";
@@ -21,6 +22,12 @@ const BUDGET = { limit: 10, windowMs: 60_000 };
 export async function POST(request: Request) {
   const blocked = guard(request, "advise", BUDGET);
   if (blocked) return blocked;
+
+  // Switched off, Discover stops here, before any search or model call. It is
+  // marked as paused so the screen does not take it for a search that found nothing.
+  if (paidFeaturesOff()) {
+    return Response.json({ error: "Discover is paused for now. Try again later.", paused: true }, { status: 503 });
+  }
 
   let payload: unknown;
 
@@ -67,8 +74,7 @@ export async function POST(request: Request) {
   if (result.sections.length === 0) {
     return Response.json(
       {
-        error:
-          "Nothing came back that I could verify. Add an API key for the paid tiers, or file a few places yourself first.",
+        error: `Nothing came back for ${destination.trim()} that I could verify. File a few places you like, then look again.`,
         notes: result.notes,
       },
       { status: 503 },

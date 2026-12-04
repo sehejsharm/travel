@@ -17,6 +17,11 @@ import { BACKUP_VERSION, backupSizeError, type Backup } from "./backup";
  * screen (or any screen it is prefetched from) should pay for that.
  */
 
+// Zod tries eval on its first parse, to build faster checks. The site's
+// Content-Security-Policy refuses eval and reports each try as a violation,
+// so zod is told not to; it checks the same way without it.
+z.config({ jitless: true });
+
 /* ------------------------------------------------------- record shapes */
 
 /*

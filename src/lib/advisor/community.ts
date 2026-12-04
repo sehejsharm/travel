@@ -143,8 +143,3 @@ export function communityPicks(city: string, interests: string[]): Candidate[] {
     attribution: "Published trips",
   }));
 }
-
-/** Which of our seeded cities this destination matches, if any. */
-export function communityCities(): string[] {
-  return [...new Set(ROWS.map(([city]) => city))];
-}

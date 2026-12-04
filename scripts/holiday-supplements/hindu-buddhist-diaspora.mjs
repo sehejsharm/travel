@@ -38,6 +38,7 @@
  */
 import Holidays from "date-holidays";
 import { lunisolarDate } from "../build-holidays.mjs";
+import { addDays, weekdayOf } from "./festivals.mjs";
 import { indiaEntries, internals } from "./india.mjs";
 
 const { day, lunations, tithi, sankrantiIn, siderealMoon, elongation } = internals;
@@ -52,16 +53,6 @@ const MON = 1;
 const SAT = 6;
 
 const LUNAR = "Lunar date, estimated: the official date can differ by a day.";
-
-function addDays(iso, days) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-function weekdayOf(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-}
 
 /** The civil date of an instant in a place's standard time. */
 function dateAt(jd, place) {

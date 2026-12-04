@@ -1,7 +1,8 @@
 import type { Trip, TripItem, SourceKind } from "./domain/types";
 import { getCountry } from "./reference/countries";
 import { convert } from "./reference/fx";
-import { destinationCountries } from "./rules/shared";
+import { budgetCurrency } from "./rules/money";
+import { daysBetween, destinationCountries } from "./rules/shared";
 
 export interface RecapStats {
   status: "upcoming" | "under way" | "complete";
@@ -24,7 +25,8 @@ export function buildRecap(trip: Trip, items: TripItem[], now: Date): RecapStats
   const status =
     now.getTime() < start ? "upcoming" : now.getTime() > end ? "complete" : "under way";
 
-  const currency = trip.budgetTarget?.currency ?? "USD";
+  // The budget card's money, so the two never disagree on what a trip cost.
+  const currency = budgetCurrency(trip);
   let booked = 0;
   let estimated = 0;
 
@@ -54,7 +56,7 @@ export function buildRecap(trip: Trip, items: TripItem[], now: Date): RecapStats
 
   return {
     status,
-    nights: Math.max(0, Math.round((end - start) / 86_400_000)),
+    nights: Math.max(0, Math.round(daysBetween(trip.startDate, trip.endDate))),
     countries: destinationCountries(trip, items).map(
       (code) => getCountry(code)?.name ?? code,
     ),

@@ -34,6 +34,12 @@ npm run build && npm start          # the icon routes must be served
 npm run icons:native                # writes native/icons/
 ```
 
+The script draws with `sharp`, which `package.json` does not list: it arrives
+with Next.js as an optional dependency (`npm ls sharp` shows `next` >
+`sharp`). An install that skips optional dependencies, such as
+`npm ci --omit=optional`, leaves it out and breaks `npm run icons:native`;
+a plain `npm ci` brings it back.
+
 ## iOS, via Capacitor
 
 ```bash

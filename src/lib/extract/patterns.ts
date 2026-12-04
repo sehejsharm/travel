@@ -1,3 +1,4 @@
+import { readAmount } from "../amount";
 import type { Money } from "../domain/types";
 
 const MONTHS: Record<string, number> = {
@@ -133,25 +134,34 @@ export function toIso(found: FoundDate, offsetHours?: number): string {
   return `${found.date}T${time}:00${suffix}`;
 }
 
-export function findMoney(text: string): Money | undefined {
-  const symbol = text.match(
-    /([₹$¥€£฿])\s?(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/,
-  );
-  if (symbol) {
-    return {
-      amount: Number(symbol[2].replace(/,/g, "")),
-      currency: CURRENCY_BY_SYMBOL[symbol[1]],
-    };
-  }
+// A number runs until its digits end, separators and all ("52400", "1.234,50",
+// and "1 234,50" as French bookings group thousands), and never starts partway
+// through one, so "1 234,50 €" is not read as €234.50. It is read as a typed
+// price is. The space beside its currency stays on the line, so "150 €" over a
+// line starting "2 adults" is not read as €2.
+const GAP = String.raw`[ \u00a0\u202f]`;
+const AMOUNT = String.raw`(?<![\d.,]|\d${GAP})(?<amount>\d{1,3}(?:${GAP}\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d(?:[\d.,]*\d)?)`;
+const SYMBOL = "(?<mark>[₹$¥€£฿])";
+const CODE = "(?<mark>INR|USD|JPY|EUR|GBP|THB|AED|SGD|AUD|IDR|VND|NPR)";
+const SPACE = String.raw`[^\S\r\n]?`;
 
-  const code = text.match(
-    /\b(INR|USD|JPY|EUR|GBP|THB|AED|SGD|AUD|IDR|VND|NPR)\s?(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i,
-  );
-  if (code) {
-    return {
-      amount: Number(code[2].replace(/,/g, "")),
-      currency: code[1].toUpperCase(),
-    };
+// Written before the amount first, then after it, as much of Europe writes it.
+const MONEY = [
+  new RegExp(`${SYMBOL}${SPACE}${AMOUNT}`),
+  new RegExp(String.raw`\b${CODE}${SPACE}${AMOUNT}`, "i"),
+  new RegExp(`${AMOUNT}${SPACE}${SYMBOL}`),
+  new RegExp(String.raw`${AMOUNT}${SPACE}${CODE}\b`, "i"),
+];
+
+export function findMoney(text: string): Money | undefined {
+  for (const pattern of MONEY) {
+    const { mark, amount } = text.match(pattern)?.groups ?? {};
+    if (!mark) continue;
+
+    const value = readAmount(amount.replace(/\s/g, ""));
+    if (Number.isFinite(value)) {
+      return { amount: value, currency: CURRENCY_BY_SYMBOL[mark] ?? mark.toUpperCase() };
+    }
   }
 
   return undefined;

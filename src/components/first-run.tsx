@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { loadSampleTrip } from "@/lib/store/state";
-import { heroGradient } from "@/lib/theme";
-import { BorderlessButton } from "./form";
-import { PRIMARY_BUTTON_CLASSES } from "./styles";
+import { hueGradient } from "@/lib/theme";
+import { RecoveryNotice } from "./recovery-notice";
 import { Card } from "./ui";
+
+/** The Sea glass primary's hue in OKLCH (--accent sits at 190). */
+const PRIMARY_HUE = 190;
 
 const BEATS: [string, string][] = [
   ["Send it anything", "A booking email, a screenshot, a Reel. It comes back filed with dates, prices and a place."],
@@ -24,51 +26,49 @@ export function FirstRun() {
 
   return (
     <div className="flex flex-col gap-5 py-2">
+      {/* First: an empty app may be one whose trips could not be opened. */}
+      <RecoveryNotice />
+      {/* There is no trip yet to take a colour from, so the hero takes the primary's. */}
       <section
-        className="animate-rise relative isolate overflow-hidden rounded-container p-6 text-white shadow-float sm:p-8"
-        style={{ backgroundImage: heroGradient("manifest") }}
+        className="hero-surface relative isolate overflow-hidden rounded-container p-6 text-white shadow-float sm:p-8"
+        style={{ backgroundImage: hueGradient(PRIMARY_HUE) }}
       >
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.16]"
-          preserveAspectRatio="none"
-          viewBox="0 0 400 220"
-        >
-          {[0, 1, 2, 3, 4, 5, 6].map((ring) => (
-            <ellipse
-              key={ring}
-              cx="340"
-              cy="30"
-              rx={36 + ring * 44}
-              ry={26 + ring * 32}
-              fill="none"
-              stroke="white"
-              strokeWidth="1.2"
-            />
-          ))}
-        </svg>
-
         <div className="relative">
-          <p className="text-footnote font-medium text-white/80">Manifest</p>
+          <p className="text-footnote font-medium text-white">Manifest</p>
           <h1 className="mt-2 text-title-1 sm:text-display">
-            Everything about your trip, in one file.
+            Your bookings, filed and checked.
           </h1>
-          <p className="mt-3 max-w-md text-subheadline text-white/80">
+          <p className="mt-3 max-w-md text-subheadline text-white">
             Manifest files your bookings automatically and catches the admin that ruins trips.
             Your trip stays on this device, with or without signal.
           </p>
 
-          <Link href="/trip/new" className={`${PRIMARY_BUTTON_CLASSES} mt-5 sm:max-w-xs`}>
+          {/* White with a dark label, so it stands clear of a gradient in its own hue. */}
+          <Link
+            href="/trip/new"
+            className="press mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-white px-4 py-2 text-body font-medium text-black/90 sm:max-w-xs"
+          >
             Create your first trip
-            <span aria-hidden="true">→</span>
           </Link>
+          {/* Right under the main action, so a phone shows it without scrolling. */}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setLoading(true);
+              loadSampleTrip();
+            }}
+            className="press mt-2 inline-flex min-h-11 items-center text-subheadline font-medium underline decoration-white/40 underline-offset-2 disabled:cursor-not-allowed"
+          >
+            {loading ? "Loading…" : "or look around a sample trip first"}
+          </button>
         </div>
       </section>
 
       <Card className="divide-y divide-line">
         {BEATS.map(([title, body], index) => (
           <div key={title} className="flex gap-3 p-4">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-footnote font-medium text-accent-strong tabular">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-footnote font-medium text-ink-soft tabular">
               {index + 1}
             </span>
             <div className="min-w-0">
@@ -78,18 +78,6 @@ export function FirstRun() {
           </div>
         ))}
       </Card>
-
-      <BorderlessButton
-        type="button"
-        disabled={loading}
-        onClick={() => {
-          setLoading(true);
-          loadSampleTrip();
-        }}
-        className="mx-auto"
-      >
-        {loading ? "Loading…" : "or look around a sample trip first"}
-      </BorderlessButton>
     </div>
   );
 }

@@ -31,6 +31,7 @@
  */
 import Holidays from "date-holidays";
 import { lunisolarDate } from "../build-holidays.mjs";
+import { addDays, weekdayOf as weekday } from "./festivals.mjs";
 
 // ---------------------------------------------------------------------------
 // Dates.
@@ -68,15 +69,7 @@ export function ymd(year, month, day) {
   return isoOfMs(Date.UTC(year, month - 1, day));
 }
 
-export function addDays(iso, days) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return ymd(year, month, day + days);
-}
-
-export function weekday(iso) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-}
+export { addDays, weekday };
 
 /** The weekday on or after a date. */
 function onOrAfter(iso, day) {

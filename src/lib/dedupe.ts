@@ -1,5 +1,6 @@
 import type { ItemDraft } from "./extract/types";
 import type { TripItem } from "./domain/types";
+import { fold } from "./reference/text";
 
 /**
  * The same booking arrives twice all the time — the confirmation email, then
@@ -19,19 +20,9 @@ export interface DuplicateMatch {
 const THRESHOLD = 0.62;
 const SAME_DAY = 36 * 60 * 60 * 1000;
 
-function normalize(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function tokens(value: string): Set<string> {
   // Single letters carry no signal and inflate short-title overlap.
-  return new Set(normalize(value).split(" ").filter((word) => word.length > 1));
+  return new Set(fold(value).split(" ").filter((word) => word.length > 1));
 }
 
 /** Overlap of the two token sets, which handles reordering and extra words. */

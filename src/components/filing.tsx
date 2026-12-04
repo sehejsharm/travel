@@ -49,13 +49,13 @@ const CLEAR_OF_BARS = {
  */
 export function FiledNotice({ label }: { label: string }) {
   const { focus } = useFocusOnMount<HTMLDivElement>();
-  // The notice is its own focus target, so the shared copper outline follows its corners.
+  // The notice is its own focus target, so the shared focus outline follows its corners.
   return (
     <div
       ref={focus}
       tabIndex={-1}
       style={CLEAR_OF_BARS}
-      className="animate-pop rounded-card bg-ok-soft p-4 text-subheadline"
+      className="animate-pop rounded-card bg-ok-soft p-4 text-subheadline status-ok before:text-ok"
     >
       Filed <span className="font-medium">{label}</span>.{" "}
       <Link href="/cabinet" className="text-accent-strong underline">
@@ -88,9 +88,9 @@ export function DuplicateChoice({
 
   return (
     <div ref={scroll} style={CLEAR_OF_BARS}>
-      {/* Amber, not copper: a likely repeat is a warning, not something to tap. */}
+      {/* Amber, not the primary: a likely repeat is a warning, not something to tap. */}
       <Card className="animate-rise border-warning p-4">
-        <p ref={focus} tabIndex={-1} className="text-headline">
+        <p ref={focus} tabIndex={-1} className="text-headline status-warning before:text-warning">
           You may already have {matches.length === 1 ? "this" : "one of these"}
         </p>
         <p className="mt-1 text-footnote text-ink-soft">
@@ -136,7 +136,7 @@ export function DuplicateChoice({
 export function StartsTripNote({ what }: { what: string }) {
   return (
     <p className="mt-2 text-center text-footnote text-ink-soft">
-      You have no trip open. This builds one around {what} — you can rename it and fill in the
+      You have no trip open. This builds one around {what}. You can rename it and fill in the
       dates after.
     </p>
   );

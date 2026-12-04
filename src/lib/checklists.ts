@@ -1,7 +1,7 @@
 import type { Flag, Trip, TripItem } from "./domain/types";
 import { weatherFor } from "./reference/climate";
 import { getCountry } from "./reference/countries";
-import { affected, destinationCountries, nameList, originGroups } from "./rules/shared";
+import { affected, daysBetween, destinationCountries, nameList, originGroups } from "./rules/shared";
 import { getPurpose } from "./trip-purpose";
 
 export type ChecklistKind = "packing" | "task";
@@ -40,12 +40,7 @@ const BASE_PACKING: GeneratedEntry[] = [
 export function generatePacking(trip: Trip, items: TripItem[]): GeneratedEntry[] {
   const entries = [...BASE_PACKING];
   const origins = originGroups(trip);
-  const nights = Math.max(
-    1,
-    Math.round(
-      (Date.parse(trip.endDate) - Date.parse(trip.startDate)) / 86_400_000,
-    ),
-  );
+  const nights = Math.max(1, Math.round(daysBetween(trip.startDate, trip.endDate)));
 
   entries.push({
     label: `Clothes for ${nights} night${nights === 1 ? "" : "s"}`,

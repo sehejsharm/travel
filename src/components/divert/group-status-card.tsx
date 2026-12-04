@@ -37,7 +37,7 @@ export function GroupStatusCard() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap gap-2">
-              <Chip tone="accent">Diverted{who && ` · ${who}`}</Chip>
+              <Chip>Diverted{who && ` · ${who}`}</Chip>
               {!option.feasible && <Chip tone="warning">Does not work in time</Chip>}
               {standIn && <Chip tone="warning">Stand-in</Chip>}
             </div>
@@ -66,7 +66,7 @@ export function GroupStatusCard() {
             )}
           </div>
           <Link href="/divert" className={`${BORDERLESS_BUTTON_CLASSES} shrink-0`}>
-            Options ›
+            Options
           </Link>
         </div>
         <PrimaryButton onClick={rejoinGroup} className="mt-3">
@@ -80,7 +80,7 @@ export function GroupStatusCard() {
 
   return (
     <Card className="raised flex flex-wrap items-center justify-between gap-3 p-4">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 grow basis-56">
         <p className="text-headline tabular">Travelling as {trip.travelers.length}</p>
         <p className="mt-1 text-subheadline text-ink-soft">
           Break off for coffee or a photo and get a route back to the others.

@@ -1,31 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { EmergencyNumbers } from "@/components/emergency-numbers";
 import { Mark } from "@/components/mark";
 import { useEffect, useState } from "react";
 import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
 import { Card, ScreenSkeleton } from "@/components/ui";
-import { CATEGORY_LABELS, type ItemCategory, type TripItem } from "@/lib/domain/types";
+import { CATEGORY_LABELS, type ItemCategory } from "@/lib/domain/types";
+import { groupByDay } from "@/lib/group-by-day";
 import { decodeTrip, type SharedTrip } from "@/lib/share";
 
-import { destinationBriefs, formatDay, formatTime, localDateKey } from "@/lib/rules";
-
-function groupByDay(items: TripItem[]): [string, TripItem[]][] {
-  const byDay = new Map<string, TripItem[]>();
-
-  for (const item of items) {
-    if (!item.startsAt) continue;
-    const key = localDateKey(item.startsAt);
-    byDay.set(key, [...(byDay.get(key) ?? []), item]);
-  }
-
-  return [...byDay.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([day, dayItems]) => [
-      day,
-      dayItems.sort((a, b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!)),
-    ]);
-}
+import { destinationBriefs, formatDay, formatTime } from "@/lib/rules";
 
 const IDEA_CATEGORIES: ItemCategory[] = ["place", "activity"];
 
@@ -81,7 +66,7 @@ export default function SharedTripPage() {
   return (
     <article className="flex flex-col gap-10">
       <header className="border-b border-line pb-8">
-        <p className="text-footnote font-medium text-accent-strong">
+        <p className="text-footnote font-medium text-ink-soft">
           {briefs.map((brief) => brief.country.name).join(" · ") || "Trip"}
         </p>
         <h1 className="mt-2 text-large-title lg:text-display">{trip.name}</h1>
@@ -94,7 +79,7 @@ export default function SharedTripPage() {
         </p>
         <p className="mt-4 max-w-prose text-subheadline text-ink-soft">
           A read-only view. Names and passports, the budget, prices, booking references and notes
-          were left behind — this is the plan, not the paperwork.
+          were left behind: this is the plan, not the paperwork.
         </p>
       </header>
 
@@ -140,20 +125,25 @@ export default function SharedTripPage() {
       {briefs.length > 0 && (
         <Card className="p-5">
           <h2 className="text-title-3">Good to know</h2>
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {briefs.map(({ country }) => (
               <div key={country.code}>
-                <dt className="text-subheadline font-medium text-teal">
-                  {country.name}
-                </dt>
-                <dd className="text-subheadline text-ink-soft">
-                  Emergency {country.emergency} · {country.currency} · plugs Type{" "}
-                  {country.plugTypes.join("/")}
-                </dd>
-                <dd className="text-subheadline text-ink-soft">{country.tipping}</dd>
+                <h3 className="text-subheadline font-medium text-ink">{country.name}</h3>
+                {/* Emergency first, on its own row, each number a tap from a call. */}
+                <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 text-subheadline">
+                  <dt className="text-ink-soft">Emergency</dt>
+                  <dd className="text-ink">
+                    <EmergencyNumbers numbers={country.emergency} />
+                  </dd>
+                  <dt className="text-ink-soft">Currency</dt>
+                  <dd className="text-ink">{country.currency}</dd>
+                  <dt className="text-ink-soft">Plugs</dt>
+                  <dd className="text-ink">Type {country.plugTypes.join("/")}</dd>
+                </dl>
+                <p className="mt-1 text-subheadline text-ink-soft">{country.tipping}</p>
               </div>
             ))}
-          </dl>
+          </div>
         </Card>
       )}
 
@@ -173,7 +163,7 @@ export default function SharedTripPage() {
           <div className="min-w-0 flex-1">
             <p className="text-subheadline font-medium">Made with Manifest</p>
             <p className="mt-1 text-footnote text-ink-soft">
-              Send it a booking email or a screenshot and it files itself — then it checks the plan
+              Send it a booking email or a screenshot and it files itself, then it checks the plan
               for the things that ruin trips. Free, no account, works offline.
             </p>
           </div>

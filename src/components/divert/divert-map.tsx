@@ -195,7 +195,7 @@ export function DivertMap({
 
   const labels = placeLabels([
     { marker: meet, text: option.meetingPointName, tone: "var(--accent-strong)", required: true },
-    ...(meetIsSpot ? [] : [{ marker: there, text: spot.name, tone: "var(--teal)" }]),
+    ...(meetIsSpot ? [] : [{ marker: there, text: spot.name, tone: "var(--ink)" }]),
     ...(meetIsGroup ? [] : [{ marker: here, text: "Group", tone: "var(--accent-strong)", preferBelow: true }]),
   ]);
 
@@ -212,7 +212,7 @@ export function DivertMap({
       <path d={path(stops)} fill="none" stroke="var(--line-strong)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       <path d={groupPath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" strokeOpacity={catchUp ? 0.55 : 0.85} strokeDasharray={catchUp ? undefined : "6 4"} />
       {/* Dotted, so the traveller's line differs from the group's in shape, not only hue. */}
-      <path d={userPath} fill="none" stroke="var(--teal)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="0.5 5" />
+      <path d={userPath} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="0.5 5" />
 
       {stops.map((stop, index) => (
         <circle key={route.waypoints[index].id} cx={stop.x} cy={stop.y} r="3.5" fill="var(--surface)" stroke="var(--ink-faint)" strokeWidth="1.5" />
@@ -227,7 +227,7 @@ export function DivertMap({
       )}
       <circle cx={here.x} cy={here.y} r="5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
 
-      <path d={diamond} fill="var(--teal)" stroke="var(--surface)" strokeWidth="2" strokeLinejoin="round" />
+      <path d={diamond} fill="var(--ink)" stroke="var(--surface)" strokeWidth="2" strokeLinejoin="round" />
 
       <circle cx={meet.x} cy={meet.y} r="8" fill="none" stroke="var(--accent)" strokeWidth="2" />
       <circle cx={meet.x} cy={meet.y} r="2.5" fill="var(--accent)" />

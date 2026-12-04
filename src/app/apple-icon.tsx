@@ -1,36 +1,9 @@
-import { ImageResponse } from "next/og";
-import { BRAND, CHECK_PATH, STUB_PATH } from "@/lib/brand";
+import { appIcon } from "@/lib/app-icon";
 
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
 
 /** iOS ignores SVG icons, so the home-screen icon is rendered to PNG. */
 export default function AppleIcon() {
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: BRAND.ink,
-        }}
-      >
-        <svg width="118" height="118" viewBox="0 0 64 64">
-          <path d={STUB_PATH} fill={BRAND.accentLight} />
-          <path
-            d={CHECK_PATH}
-            fill="none"
-            stroke={BRAND.ink}
-            strokeWidth="6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </div>
-    ),
-    size,
-  );
+  return appIcon(size.width, 118);
 }

@@ -1,4 +1,4 @@
-import type { Flag, Traveler, Trip, TripItem, TripLeg } from "../domain/types";
+import type { Flag, Traveler, Trip, TripItem } from "../domain/types";
 
 export interface RuleContext {
   trip: Trip;
@@ -220,10 +220,4 @@ export function windowForCountry(
     startDate: legs.reduce((first, leg) => (leg.startDate < first ? leg.startDate : first), legs[0].startDate),
     endDate: legs.reduce((last, leg) => (leg.endDate > last ? leg.endDate : last), legs[0].endDate),
   };
-}
-
-/** Which leg a moment in time falls inside, for grouping a timeline by country. */
-export function legForDate(trip: Trip, isoDate: string): TripLeg | undefined {
-  const day = isoDate.slice(0, 10);
-  return (trip.legs ?? []).find((leg) => day >= leg.startDate && day <= leg.endDate);
 }

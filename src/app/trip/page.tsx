@@ -26,12 +26,15 @@ export default function TripSettings() {
     router.replace("/");
     return <ScreenSkeleton />;
   }
+  const filed = tripItems(state, trip.id).length;
 
   return (
     <div className="flex flex-col gap-6">
+      {/* The small label carries the trip's name, so it never repeats the title. */}
       <ScreenHeader
-        eyebrow="Trip settings"
-        title={trip.name}
+        back={{ label: "Trip", href: "/" }}
+        eyebrow={trip.name}
+        title="Trip settings"
         meta={`${formatDay(trip.startDate)} – ${formatDay(trip.endDate)}`}
       />
 
@@ -63,21 +66,20 @@ export default function TripSettings() {
       )}
 
       <section>
-        <SectionTitle>Details</SectionTitle>
-        <Card className="p-5">
-          <TripForm trip={trip} onDone={() => router.push("/")} submitLabel="Save changes" />
-        </Card>
+        <SectionTitle trailing="saves as you go">Details</SectionTitle>
+        {/* Not in a Card: the form's own groups (When, the optional rows) are the cards, one layer deep.
+            Keyed by the trip, so switching trips starts the form afresh instead of saving one over the other. */}
+        <TripForm key={trip.id} trip={trip} onDone={() => router.push("/")} submitLabel="Done" />
       </section>
 
       <section>
         <SectionTitle trailing="shapes what Discover suggests">What you are into</SectionTitle>
-        <Card className="p-5">
-          <InterestPicker
-            selected={trip.interests ?? []}
-            onChange={(interests) => updateTrip(trip.id, { interests })}
-            min={0}
-          />
-        </Card>
+        {/* Each tap saves at once. No Card around it: its rows are split by hairlines and need no box. */}
+        <InterestPicker
+          selected={trip.interests ?? []}
+          onChange={(interests) => updateTrip(trip.id, { interests })}
+          min={0}
+        />
       </section>
 
       <section>
@@ -140,6 +142,7 @@ export default function TripSettings() {
           <SecondaryButton onClick={() => setNewTripOpen(true)}>Start another trip</SecondaryButton>
 
           <DestructiveButton
+            confirming={confirmDelete}
             onClick={() => {
               if (!confirmDelete) {
                 setConfirmDelete(true);
@@ -150,7 +153,7 @@ export default function TripSettings() {
             }}
           >
             {confirmDelete
-              ? `Tap again to delete "${trip.name}" and its ${tripItems(state, trip.id).length} items`
+              ? `Tap again to delete “${trip.name}”${filed ? ` and its ${filed} item${filed === 1 ? "" : "s"}` : ""}`
               : "Delete this trip"}
           </DestructiveButton>
         </Card>

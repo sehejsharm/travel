@@ -11,7 +11,7 @@ import {
   layoverFeasibility,
   timeOverlaps,
 } from "./conflicts";
-import { budgetFlags, refundDeadlines, rollUpBudget } from "./money";
+import { budgetCurrency, budgetFlags, refundDeadlines, rollUpBudget } from "./money";
 import { jetLag, powerCompatibility } from "./prep";
 import { destinationCountries, formatDay, runChecks } from "./index";
 
@@ -244,6 +244,19 @@ describe("conflict rules", () => {
     expect(flags.some((flag) => flag.title.includes("name differs"))).toBe(true);
   });
 
+  it("quotes each spelling the way the rest of the app does", () => {
+    const flags = bookingMismatches(
+      ctx([
+        item({ id: "flight", category: "booking", travelerName: "Sehej Sharma" }),
+        item({ id: "hotel", category: "booking", travelerName: "Priya Nair" }),
+      ]),
+    );
+
+    expect(flags.find((flag) => flag.id === "name-mismatch")?.detail).toBe(
+      "“Sehej Sharma” on flight, “Priya Nair” on hotel. Airlines and hotels do check this against your passport.",
+    );
+  });
+
   it("raises one name flag however many bookings disagree", () => {
     const flags = bookingMismatches(
       ctx([
@@ -302,6 +315,14 @@ describe("compliance rules", () => {
     expect(visa?.verifyWith).toBeDefined();
   });
 
+  it("names the passport's country and when the rule was checked, in words", () => {
+    const visa = entryRequirements(ctx(inJapan)).find((flag) => flag.id.startsWith("visa:"));
+
+    expect(visa?.detail).toBe(
+      "Visa required in advance on a passport from India. Apply at a Japanese consulate or an authorised agency before travel. Checked 1 Aug 2026.",
+    );
+  });
+
   it("flags a passport that expires mid-trip", () => {
     const trip: Trip = {
       ...TRIP,
@@ -352,6 +373,21 @@ describe("money rules", () => {
     expect(rollup.total).toBe(rollup.planned + rollup.actual);
     expect(flags.some((flag) => flag.id === "budget:over")).toBe(true);
     expect(flags.some((flag) => flag.id === "budget:unpriced")).toBe(true);
+  });
+
+  it("counts a budget with no target in the home country's money", () => {
+    expect(budgetCurrency({ ...TRIP, homeCountry: "GB", budgetTarget: undefined })).toBe("GBP");
+    expect(budgetCurrency({ ...TRIP, homeCountry: "IN", budgetTarget: undefined })).toBe("INR");
+    expect(rollUpBudget({ ...TRIP, homeCountry: "GB", budgetTarget: undefined }, priced).currency).toBe("GBP");
+  });
+
+  it("falls back to US dollars when the home money cannot be converted", () => {
+    // Pakistani rupees are not in the bundled rates.
+    expect(budgetCurrency({ ...TRIP, homeCountry: "PK", budgetTarget: undefined })).toBe("USD");
+  });
+
+  it("keeps a target's own currency", () => {
+    expect(budgetCurrency({ ...TRIP, homeCountry: "GB", budgetTarget: { amount: 900, currency: "EUR" } })).toBe("EUR");
   });
 
   it("warns about a cancellation deadline that is nearly up", () => {

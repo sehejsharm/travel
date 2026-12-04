@@ -4,7 +4,7 @@ import { useState } from "react";
 import { COUNTRY_LIST, getCountry } from "@/lib/reference/countries";
 import type { TravelerInput } from "@/lib/store/state";
 import { flagEmoji } from "@/lib/theme";
-import { Field, RemoveButton, SecondaryButton, Select, TextInput } from "./form";
+import { Field, focusSoon, RemoveButton, SecondaryButton, Select, TextInput } from "./form";
 import { dayError } from "./legs-editor";
 
 function sameName(a: string, b: string): boolean {
@@ -36,10 +36,6 @@ export function travelerNameInputId(idPrefix: string): string {
 
 export function travelerExpiryInputId(idPrefix: string, index: number): string {
   return `${idPrefix}-traveler-${index}-expiry`;
-}
-
-function focusSoon(id: string): void {
-  requestAnimationFrame(() => document.getElementById(id)?.focus());
 }
 
 /**
@@ -126,7 +122,7 @@ export function TravelerQuickAdd({
           </SecondaryButton>
         </div>
         {nameError && (
-          <p id={`${nameId}-error`} className="text-caption text-critical">
+          <p id={`${nameId}-error`} className="text-caption text-critical status-critical">
             {nameError}
           </p>
         )}
@@ -154,7 +150,7 @@ export function TravelerQuickAdd({
                       {[
                         hasDocs
                           ? `${flagEmoji(traveler.passportCountry)} passport, expires ${traveler.passportExpiry}`
-                          : "Passport details optional — the visa checks use them",
+                          : "Passport details optional: the visa checks use them",
                         flyingElsewhere ? `flying from ${getCountry(origin)?.name ?? origin}` : "",
                         traveler.needsVisaHelp ? "wants visa help" : "",
                       ]

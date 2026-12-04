@@ -91,6 +91,11 @@ function sameOrigin(request: Request): boolean {
     ),
   );
 
+  // Sandboxed frames and opaque redirects send the literal Origin "null",
+  // which names no site, so it is refused here rather than left to whatever
+  // Referer comes with it. The app never sends it; refusing it is a choice.
+  if (request.headers.get("origin") === "null") return false;
+
   // Origin is the reliable one: browsers attach it to every cross-origin POST
   // and to same-origin POSTs alike, and script cannot forge it.
   const origin = hostOf(request.headers.get("origin"));

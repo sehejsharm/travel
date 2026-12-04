@@ -2,6 +2,8 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { logAnthropicFailure } from "../anthropic-log";
+import { paidFeaturesOff } from "../api/paid-switch";
 import type { BookingKind, ItemCategory, PlaceRef } from "../domain/types";
 import { groundPlace } from "../reference/places";
 import type { ExtractionInput, ExtractionResult, ItemDraft } from "./types";
@@ -39,7 +41,7 @@ export async function extractFromImage(
   mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif",
   input: ExtractionInput,
 ): Promise<ExtractionResult | null> {
-  if (!hasCredentials()) return null;
+  if (paidFeaturesOff() || !hasCredentials()) return null;
 
   const today = (input.today ?? new Date()).toISOString().slice(0, 10);
   const client = new Anthropic();
@@ -78,7 +80,7 @@ export async function extractFromImage(
       escalationReason: "Read straight from the image.",
     };
   } catch (error) {
-    logFailure(error);
+    logAnthropicFailure("Extraction", error);
     return null;
   }
 }
@@ -96,7 +98,7 @@ export async function extractWithLlm(
   input: ExtractionInput,
   reason: string,
 ): Promise<ExtractionResult | null> {
-  if (!hasCredentials()) return null;
+  if (paidFeaturesOff() || !hasCredentials()) return null;
 
   const today = (input.today ?? new Date()).toISOString().slice(0, 10);
   const client = new Anthropic();
@@ -129,48 +131,47 @@ export async function extractWithLlm(
       escalationReason: reason,
     };
   } catch (error) {
-    logFailure(error);
+    logAnthropicFailure("Extraction", error);
     return null;
-  }
-}
-
-function logFailure(error: unknown): void {
-  if (error instanceof Anthropic.AuthenticationError) {
-    console.warn("Extraction skipped: credentials rejected.");
-  } else if (error instanceof Anthropic.RateLimitError) {
-    console.warn("Extraction skipped: rate limited.");
-  } else if (error instanceof Anthropic.APIError) {
-    console.warn(`Extraction failed (${error.status}): ${error.message}`);
-  } else {
-    console.warn("Extraction failed:", error);
   }
 }
 
 type Extracted = z.infer<typeof ExtractedItem>;
 
-function toDraft(parsed: Extracted, input: ExtractionInput): ItemDraft {
-  const grounded = parsed.placeName ? groundPlace(parsed.placeName) : undefined;
+/**
+ * A title, a name, a code or a date is a few words, and notes a paragraph or
+ * two. Anything longer is not what was asked for, and would make this route a
+ * free way to have text written.
+ */
+const MAX_FIELD = 120;
+const MAX_NOTES = 2000;
 
-  const place: PlaceRef | undefined = grounded ?? (parsed.placeName
+const clip = (text: string | null, max = MAX_FIELD) => text?.slice(0, max) ?? undefined;
+
+function toDraft(parsed: Extracted, input: ExtractionInput): ItemDraft {
+  const placeName = clip(parsed.placeName);
+  const grounded = placeName ? groundPlace(placeName) : undefined;
+
+  const place: PlaceRef | undefined = grounded ?? (placeName
     ? {
-        name: parsed.placeName,
-        city: parsed.city ?? undefined,
-        countryCode: parsed.countryCode ?? undefined,
+        name: placeName,
+        city: clip(parsed.city),
+        countryCode: clip(parsed.countryCode),
       }
     : undefined);
 
   return {
-    title: parsed.title,
+    title: parsed.title.slice(0, MAX_FIELD),
     category: parsed.category as ItemCategory,
     bookingKind: (parsed.bookingKind as BookingKind | null) ?? undefined,
     source: input.source,
     sourceRef: input.sourceRef,
     place,
-    startsAt: parsed.startsAt ?? undefined,
-    endsAt: parsed.endsAt ?? undefined,
+    startsAt: clip(parsed.startsAt),
+    endsAt: clip(parsed.endsAt),
     cost:
       parsed.costAmount !== null && parsed.costCurrency
-        ? { amount: parsed.costAmount, currency: parsed.costCurrency.toUpperCase() }
+        ? { amount: parsed.costAmount, currency: parsed.costCurrency.slice(0, MAX_FIELD).toUpperCase() }
         : undefined,
     costStatus:
       parsed.costAmount !== null
@@ -178,10 +179,10 @@ function toDraft(parsed: Extracted, input: ExtractionInput): ItemDraft {
           ? "actual"
           : "estimated"
         : undefined,
-    confirmationCode: parsed.confirmationCode ?? undefined,
-    travelerName: parsed.travelerName ?? undefined,
-    refundableUntil: parsed.refundableUntil ?? undefined,
-    notes: parsed.notes ?? undefined,
+    confirmationCode: clip(parsed.confirmationCode),
+    travelerName: clip(parsed.travelerName),
+    refundableUntil: clip(parsed.refundableUntil),
+    notes: clip(parsed.notes, MAX_NOTES),
   };
 }
 

@@ -8,20 +8,19 @@ import { TripMap } from "@/components/trip-map";
 import { PrimaryButton, TextInput } from "@/components/form";
 import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
 import { Card, Chip, EmptyState, ScreenHeader, ScreenSkeleton } from "@/components/ui";
-import { CATEGORY_LABELS, SOURCE_LABELS, type ItemCategory, type TripItem } from "@/lib/domain/types";
+import {
+  CATEGORY_LABELS,
+  SOURCE_LABELS,
+  type BookingKind,
+  type ItemCategory,
+  type TripItem,
+} from "@/lib/domain/types";
 import { formatMoney } from "@/lib/reference/fx";
+import { fold, hasWords } from "@/lib/reference/text";
 import { formatDay, formatTime } from "@/lib/rules";
 import { useTripView } from "@/lib/store/use-store";
 
 type Filter = ItemCategory | "all" | "unscheduled" | "unpriced";
-
-/** The stripe down a card's edge, so a category is legible without reading. */
-const CATEGORY_TONE: Record<string, string> = {
-  booking: "bg-accent",
-  activity: "bg-teal",
-  place: "bg-line-strong",
-  purchase: "bg-warning",
-};
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
@@ -33,20 +32,53 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "purchase", label: CATEGORY_LABELS.purchase },
 ];
 
+// People search by the kind of thing ("flight", "hotel", "booking") as often
+// as by its name, so each item is also found by the plain words for its kind.
+const CATEGORY_WORDS: Record<ItemCategory, string> = {
+  booking: "booking",
+  activity: "activity thing to do",
+  place: "place visit",
+  purchase: "purchase buy shopping",
+};
+const KIND_WORDS: Partial<Record<BookingKind, string>> = {
+  flight: "flight plane",
+  lodging: "hotel stay lodging",
+  rail: "train rail",
+  car: "car hire rental",
+  tour: "tour ticket",
+};
+
+/** A typed word, and the singulars it may be the plural of: "flights", "buses", "activities". */
+function forms(word: string): string[] {
+  const stems = [word.replace(/s$/, ""), word.replace(/es$/, ""), word.replace(/ies$/, "y")];
+  // A stem too short to mean anything ("s" read as "", "us" as "u") would match nearly every item.
+  return [word, ...stems.filter((stem) => stem.length >= 3)];
+}
+
 function matches(item: TripItem, query: string): boolean {
   if (!query) return true;
-  const haystack = [
-    item.title,
-    item.place?.name,
-    item.place?.city,
-    item.confirmationCode,
-    item.notes,
-    item.travelerName,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  return haystack.includes(query.toLowerCase());
+  const haystack = fold(
+    [
+      item.title,
+      item.place?.name,
+      item.place?.city,
+      // Where a flight lands is as much where it goes as where it leaves.
+      item.arrivalPlace?.name,
+      item.arrivalPlace?.city,
+      item.confirmationCode,
+      item.notes,
+      item.travelerName,
+      CATEGORY_LABELS[item.category],
+      CATEGORY_WORDS[item.category],
+      // The editor keeps a kind when an item stops being a booking; it no longer applies.
+      item.category === "booking" && item.bookingKind && KIND_WORDS[item.bookingKind],
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+  return fold(query)
+    .split(" ")
+    .every((word) => forms(word).some((form) => haystack.includes(form)));
 }
 
 function isFilter(value: string | null): value is Filter {
@@ -68,8 +100,18 @@ function CabinetScreenInner() {
   const requested = params.get("filter");
   const [filter, setFilter] = useState<Filter>(isFilter(requested) ? requested : "all");
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setView] = useState<"list" | "map">(params.get("view") === "map" ? "map" : "list");
   const [editing, setEditing] = useState<TripItem | null>(null);
+
+  // Written to the address as well, so a reload, a bookmark or Back keeps them. By the
+  // History API, which sends no request, so a chip tap still works offline.
+  const remember = (nextFilter: Filter, nextView: "list" | "map") => {
+    const address = new URLSearchParams();
+    if (nextFilter !== "all") address.set("filter", nextFilter);
+    if (nextView === "map") address.set("view", "map");
+    const search = address.toString();
+    window.history.replaceState(null, "", search ? `?${search}` : "/cabinet");
+  };
 
   if (!hydrated) return <ScreenSkeleton variant="list" />;
   if (!trip) {
@@ -86,16 +128,19 @@ function CabinetScreenInner() {
     );
   }
 
+  // While a search is typed, the chips count what it finds.
+  const found = items.filter((item) => matches(item, query));
+
   const countFor = (value: Filter) =>
     value === "all"
-      ? items.length
+      ? found.length
       : value === "unscheduled"
-        ? items.filter((item) => !item.startsAt).length
+        ? found.filter((item) => !item.startsAt).length
         : value === "unpriced"
-          ? items.filter((item) => !item.cost).length
-          : items.filter((item) => item.category === value).length;
+          ? found.filter((item) => !item.cost).length
+          : found.filter((item) => item.category === value).length;
 
-  const visible = items
+  const visible = found
     .filter((item) =>
       filter === "all"
         ? true
@@ -105,7 +150,16 @@ function CabinetScreenInner() {
             ? !item.cost
             : item.category === filter,
     )
-    .filter((item) => matches(item, query));
+    // In date order, since each row leads with its date; what is on no day yet goes last.
+    .sort((a, b) =>
+      a.startsAt && b.startsAt
+        ? Date.parse(a.startsAt) - Date.parse(b.startsAt)
+        : a.startsAt
+          ? -1
+          : b.startsAt
+            ? 1
+            : 0,
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -120,16 +174,19 @@ function CabinetScreenInner() {
           type="search"
           value={query}
           aria-label="Search filed items"
-          placeholder="Search places, refs, notes…"
+          placeholder="Search"
           onChange={(event) => setQuery(event.target.value)}
         />
         {/* Drawn as the shared Segmented control, kept as toggle buttons for their aria-pressed. */}
-        <div className="flex shrink-0 gap-1 rounded-full bg-accent/8 p-1">
+        <div className="flex shrink-0 gap-1 rounded-full bg-surface-2 p-1">
           {(["list", "map"] as const).map((option) => (
             <button
               key={option}
               type="button"
-              onClick={() => setView(option)}
+              onClick={() => {
+                setView(option);
+                remember(filter, option);
+              }}
               aria-pressed={view === option}
               className={`press tap h-9 rounded-full px-3 text-footnote font-medium capitalize ${
                 view === option ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"
@@ -149,7 +206,10 @@ function CabinetScreenInner() {
             <button
               key={option.value}
               type="button"
-              onClick={() => setFilter(option.value)}
+              onClick={() => {
+                setFilter(option.value);
+                remember(option.value, view);
+              }}
               aria-pressed={active}
               className={`press tap flex min-h-8 shrink-0 items-center gap-1 rounded-badge border px-3 text-footnote ${
                 active
@@ -189,33 +249,35 @@ function CabinetScreenInner() {
           }
         />
       ) : (
-        <ul
-          // Keyed on the filter so changing it replays the stagger — the list
-          // settling is what tells you the filter did something.
-          key={filter}
-          className="stagger flex flex-col gap-3"
-        >
-          {visible.map((item, index) => (
-            <li
-              key={item.id}
-              // Capped: a long cabinet should settle, not cascade for seconds.
-              style={{ "--i": Math.min(index, 10) } as React.CSSProperties}
-            >
-              {/* The whole card is the control, so it lifts as one rather than pressing twice. */}
-              <button
-                type="button"
-                onClick={() => setEditing(item)}
-                className="liftable block w-full rounded-card text-left"
+        // One card of rows, as each day is on the trip screen: denser to scan than a card each.
+        <Card as="div" className="overflow-hidden">
+          <ul
+            // Keyed on the filter so changing it replays the stagger — the list
+            // settling is what tells you the filter did something.
+            key={filter}
+            className="stagger divide-y divide-line"
+          >
+            {visible.map((item, index) => (
+              <li
+                key={item.id}
+                // Capped: a long cabinet should settle, not cascade for seconds.
+                style={{ "--i": Math.min(index, 10) } as React.CSSProperties}
               >
-                <Card as="div" className="raised relative overflow-hidden p-4 pl-5">
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-y-0 left-0 w-1 ${
-                      CATEGORY_TONE[item.category] ?? "bg-ink-faint"
-                    }`}
-                  />
+                {/* Inside the li, whose held stagger frame would cancel a press. The
+                    title is the button, stretched over the row, so it stays a heading
+                    and the whole row still opens the item. The ring is the row's,
+                    inset so the card's clipping keeps it. */}
+                <div className="press relative px-4 py-3 hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-accent">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-headline">{item.title}</h3>
+                    <h2 className="text-headline">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(item)}
+                        className="text-left after:absolute after:inset-0 focus-visible:outline-none"
+                      >
+                        {item.title}
+                      </button>
+                    </h2>
                     <Chip>{SOURCE_LABELS[item.source]}</Chip>
                   </div>
 
@@ -235,21 +297,22 @@ function CabinetScreenInner() {
                     )}
                   </div>
 
-                  {(item.place || item.confirmationCode) && (
-                    <p className="mt-1 text-footnote text-ink-soft">
-                      {[
-                        item.place?.name,
-                        item.confirmationCode && `Ref ${item.confirmationCode}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  )}
-                </Card>
-              </button>
-            </li>
-          ))}
-        </ul>
+                  {/* The category in words, as the filter chips name it. */}
+                  <p className="mt-1 text-footnote text-ink-soft">
+                    {[
+                      CATEGORY_LABELS[item.category],
+                      // Left out where the title already says it ("Ghibli Museum").
+                      item.place && !hasWords(fold(item.title), fold(item.place.name)) && item.place.name,
+                      item.confirmationCode && `Ref ${item.confirmationCode}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
 
       <ItemEditor item={editing} trip={trip} onClose={() => setEditing(null)} />

@@ -32,18 +32,13 @@
  * Every date is computed with UTC dates, so the output never depends on the
  * machine's time zone.
  */
-import { addDays, easter, nthWeekday, ymd } from "./festivals.mjs";
+import { addDays, easter, nthWeekday, weekdayOf as weekday, ymd } from "./festivals.mjs";
 
 const FROM = 2026;
 const TO = 2050;
 const SUN = 0;
 const SAT = 6;
 const THU = 4;
-
-function weekday(iso) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-}
 
 const entry = (date, name, kind, note = "") => ({ date, name, kind, note });
 

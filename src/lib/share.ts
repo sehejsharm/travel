@@ -19,17 +19,24 @@ function fromBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-async function collect(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+async function collect(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   const reader = stream.getReader();
+  let total = 0;
 
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
+    // Counted as each piece arrives, so a link that expands past the limit is
+    // given up on before it is held in memory, not after.
+    total += value.length;
+    if (total > limit) {
+      await reader.cancel();
+      throw new RangeError("Share link expands past the limit");
+    }
     chunks.push(value);
   }
 
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   const merged = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -120,7 +127,7 @@ function shareItem(item: TripItem): TripItem {
 export async function encodeTrip(trip: Trip, items: TripItem[]): Promise<string> {
   const json = JSON.stringify(stripPrivate(trip, items, trip.travelers.length));
   const compressed = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
-  return toBase64Url(await collect(compressed));
+  return toBase64Url(new Uint8Array(await new Response(compressed).arrayBuffer()));
 }
 
 /**
@@ -166,23 +173,50 @@ export async function buildShareLink(
   }
 
   const scheduled = trim(items);
-  if (scheduled.length < items.length) {
-    const trimmed = `${base}${await encodeTrip(trip, scheduled)}`;
-    if (trimmed.length <= SAFE_URL_LENGTH) {
-      return {
-        url: trimmed,
-        size: "safe",
-        length: trimmed.length,
-        trimmedTo: scheduled.length,
-      };
+  const trimmed =
+    scheduled.length < items.length ? `${base}${await encodeTrip(trip, scheduled)}` : undefined;
+  const short = trimmed && { url: trimmed, length: trimmed.length, trimmedTo: scheduled.length };
+
+  if (short && short.length <= SAFE_URL_LENGTH) return { ...short, size: "safe" };
+  if (full.length <= MAX_URL_LENGTH) return { url: full, size: "risky", length: full.length };
+  if (short && short.length <= MAX_URL_LENGTH) return { ...short, size: "risky" };
+  return { url: full, size: "too-big", length: full.length };
+}
+
+export type ShareOutcome = "shared" | "copied" | "cancelled" | "copy-failed";
+
+/** What sending needs from the browser. Desktop Firefox, among others, has no share sheet. */
+interface Sender {
+  share?: Navigator["share"];
+  clipboard: Pick<Clipboard, "writeText">;
+}
+
+/**
+ * Hands the link to the share sheet, or copies it where there is none.
+ * Closing the sheet is a choice, not a failure, so it comes back as
+ * cancelled; any other refusal from the sheet falls back to copying, so what
+ * the screen then says about copying is true.
+ */
+export async function sendShareLink(
+  link: ShareLink,
+  title: string,
+  nav: Sender = navigator,
+): Promise<ShareOutcome> {
+  if (nav.share) {
+    try {
+      await nav.share({ title, url: link.url });
+      return "shared";
+    } catch (error) {
+      if ((error as Error | undefined)?.name === "AbortError") return "cancelled";
     }
   }
 
-  return {
-    url: full,
-    size: full.length > MAX_URL_LENGTH ? "too-big" : "risky",
-    length: full.length,
-  };
+  try {
+    await nav.clipboard.writeText(link.url);
+    return "copied";
+  } catch {
+    return "copy-failed";
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -229,13 +263,45 @@ function isItem(value: unknown): value is TripItem {
   );
 }
 
+/**
+ * The most a share link may expand to. The whole sample trip, as stored, is
+ * about 9.5 KB, so this is room for a hundred of it. A link that expands
+ * further was built to freeze the tab of whoever opens it, and is treated as
+ * unreadable.
+ */
+const MAX_DECODED_BYTES = 1024 * 1024;
+
+/**
+ * A decompressor expands each piece it is handed in one go, before anything
+ * downstream can count it, and gzip can turn one byte into about a thousand.
+ * Handing it the link 1 KB at a time keeps that to about 1 MB per piece.
+ */
+const SLICE_BYTES = 1024;
+
+function slices(bytes: Uint8Array<ArrayBuffer>): ReadableStream<Uint8Array<ArrayBuffer>> {
+  let offset = 0;
+  return new ReadableStream({
+    pull(controller) {
+      if (offset >= bytes.length) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(bytes.subarray(offset, offset + SLICE_BYTES));
+      offset += SLICE_BYTES;
+    },
+  });
+}
+
 export async function decodeTrip(token: string): Promise<SharedTrip | undefined> {
+  // The app never hands out a longer link, so one is not worth unpacking.
+  if (token.length > MAX_URL_LENGTH) return undefined;
+
   try {
     const bytes = fromBase64Url(token);
-    const stream = new Blob([bytes as BlobPart])
-      .stream()
-      .pipeThrough(new DecompressionStream("gzip"));
-    const json = new TextDecoder().decode(await collect(stream));
+    const stream = slices(bytes as Uint8Array<ArrayBuffer>).pipeThrough(
+      new DecompressionStream("gzip"),
+    );
+    const json = new TextDecoder().decode(await collect(stream, MAX_DECODED_BYTES));
     const parsed: unknown = JSON.parse(json);
 
     if (!isObject(parsed) || !isTrip(parsed.trip) || !Array.isArray(parsed.items)) {

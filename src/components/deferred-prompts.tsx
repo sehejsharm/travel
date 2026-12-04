@@ -28,7 +28,7 @@ function pending(trip: Trip, items: TripItem[]): Prompt[] {
     prompts.push({
       id: "dates",
       title: "Add your dates",
-      body: "Visa lead times, weather and jet lag checks are waiting on them.",
+      body: "Visa and passport checks, weather and jet lag are waiting on them.",
       href: "/trip",
       cta: "Add dates",
     });

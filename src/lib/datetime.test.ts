@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockAt, dateAt, offsetMinutes, offsetOf } from "./datetime";
+import { clockAt, dateAt, formatCalendarDate, offsetMinutes, offsetOf, roughAge } from "./datetime";
 
 describe("offsets", () => {
   it("reads an offset as minutes east of UTC", () => {
@@ -33,5 +33,22 @@ describe("reading an instant at an offset", () => {
   it("gives nothing for an invalid instant rather than throwing", () => {
     expect(clockAt(new Date(Number.NaN), "+09:00")).toBe("");
     expect(dateAt(new Date(Number.NaN), "")).toBe("");
+  });
+});
+
+describe("dates in words", () => {
+  it("writes a calendar date the way a person would, as written in any zone", () => {
+    expect(formatCalendarDate("2026-08-01")).toBe("1 Aug 2026");
+    expect(formatCalendarDate("2026-12-31")).toBe("31 Dec 2026");
+  });
+
+  it("says roughly how long ago something was", () => {
+    expect(roughAge(0)).toBe("today");
+    expect(roughAge(1)).toBe("yesterday");
+    expect(roughAge(10)).toBe("10 days ago");
+    expect(roughAge(30)).toBe("about 4 weeks ago");
+    expect(roughAge(119)).toBe("about 4 months ago");
+    expect(roughAge(400)).toBe("about 1 year ago");
+    expect(roughAge(800)).toBe("about 2 years ago");
   });
 });

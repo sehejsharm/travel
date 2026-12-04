@@ -8,6 +8,18 @@ describe("guessing where someone is flying from", () => {
     expect(homeCountryFrom("ja-JP", undefined)).toBe("JP");
   });
 
+  it("finds the region past a script tag", () => {
+    // Neither zone has a hint, so only the locale can name these.
+    expect(homeCountryFrom("zh-Hant-TW", "Asia/Taipei")).toBe("TW");
+    expect(homeCountryFrom("sr-Latn-RS", "Europe/Belgrade")).toBe("RS");
+    expect(homeCountryFrom("zh-TW", undefined)).toBe("TW");
+  });
+
+  it("treats a malformed locale as having no region", () => {
+    expect(homeCountryFrom("en_GB", "Europe/Lisbon")).toBe("PT");
+    expect(homeCountryFrom("not a locale", undefined)).toBe(FALLBACK_HOME);
+  });
+
   it("prefers the locale over the timezone, since it is a deliberate setting", () => {
     expect(homeCountryFrom("en-GB", "America/New_York")).toBe("GB");
   });

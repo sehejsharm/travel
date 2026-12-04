@@ -25,7 +25,7 @@ import { suggestPlaces } from "@/lib/reference/places";
 import { updateItem } from "@/lib/store/state";
 import { Disclosure } from "./disclosure";
 import { DraftHeading, DuplicateChoice, FiledNotice, StartsTripNote } from "./filing";
-import { BorderlessButton, Field, PrimaryButton, Segmented, TextInput } from "./form";
+import { BorderlessButton, Field, focusSoon, PrimaryButton, Segmented, TextInput } from "./form";
 import {
   ConfirmationField,
   CostFields,
@@ -37,7 +37,7 @@ import {
   TravellerField,
   WhenFields,
 } from "./item-fields";
-import { Card, Chip } from "./ui";
+import { Chip } from "./ui";
 
 type Section = "cost" | "confirmation" | "traveller" | "refund" | "notes";
 
@@ -125,11 +125,6 @@ function fieldId(key: ManualErrorKey, kind: ManualKind): string {
 // How a flight's ends and other typed places are looked up while typing.
 const FLIGHT_END = { ...FLIGHT_END_FIELD, resolve: (text: string) => resolvePlace(text, true) };
 const suggestWhenTyped = (text: string) => (text.trim() ? suggestPlaces(text) : []);
-
-/** Focus by id once the render in progress has landed. */
-function focusSoon(id: string): void {
-  requestAnimationFrame(() => document.getElementById(id)?.focus());
-}
 
 function filled(values: ManualValues, section: Section): boolean {
   switch (section) {
@@ -307,7 +302,8 @@ export function ManualAddTripItem({ trip, items }: { trip?: Trip; items: TripIte
 
   return (
     <div className="flex flex-col gap-3">
-      <Card className="p-5">
+      {/* Not in a Card: the field groups (Route, When, More details) are the cards, one layer deep. */}
+      <div>
         <DraftHeading title={copy.heading} chip={<Chip>{SOURCE_LABELS.manual}</Chip>} />
 
         <div className="mt-4 flex flex-col gap-4">
@@ -465,7 +461,7 @@ export function ManualAddTripItem({ trip, items }: { trip?: Trip; items: TripIte
         ) : (
           <StartsTripNote what="what you typed" />
         )}
-      </Card>
+      </div>
 
       <div aria-live="polite" className="flex flex-col gap-3">
         {pending && (

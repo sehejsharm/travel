@@ -1,3 +1,4 @@
+import { readAmount } from "./amount";
 import type { Money, PlaceRef } from "./domain/types";
 import { offsetOf } from "./datetime";
 import { offsetSuffix } from "./extract/patterns";
@@ -11,6 +12,7 @@ import {
 } from "./reference/airports";
 import { CITIES } from "./reference/cities";
 import { getCountry } from "./reference/countries";
+import { CURRENCY_SYMBOLS } from "./reference/fx";
 import { groundPlace } from "./reference/places";
 import { fold, hasWords } from "./reference/text";
 
@@ -55,19 +57,32 @@ export interface CostReading {
   problem?: "amount" | "currency";
 }
 
-// How prices are written on bookings and typed on phone keypads: "52,400" and
-// "1,299.50", but also "12,50" and "1.234,50" where a comma is the decimal
-// point. Three digits after a lone comma are thousands, fewer are cents.
-const COMMA_THOUSANDS = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
-const DOT_THOUSANDS_COMMA_DECIMAL = /^-?\d{1,3}(\.\d{3})+,\d{1,2}$/;
-// "12,50", but also the halves of one typed a key at a time: "12," and ",50".
-const COMMA_DECIMAL = /^-?(\d+,\d{0,2}|,\d{1,2})$/;
+const DOLLARS = ["USD", "SGD", "AUD"];
+// Yen, rupiah and dong have no cents (formatMoney shows none), so a dot before
+// three digits groups thousands: "Rp50.000" is fifty thousand, not fifty.
+const NO_CENTS = ["JPY", "IDR", "VND"];
+const DOT_THOUSANDS = /^-?\d{1,3}(\.\d{3})+$/;
 
-function readAmount(text: string): number {
-  if (COMMA_THOUSANDS.test(text)) return Number(text.replace(/,/g, ""));
-  if (DOT_THOUSANDS_COMMA_DECIMAL.test(text)) return Number(text.replace(/\./g, "").replace(",", "."));
-  if (COMMA_DECIMAL.test(text)) return Number(text.replace(",", "."));
-  return Number(text);
+// A currency code or a symbol, in any case. "S$" and "A$" are read whole, never as a bare "$".
+const MARK = `${Object.keys(CURRENCY_SYMBOLS).join("|")}|S\\$|A\\$|Rp|[₹$¥€£฿₫]`;
+const MARK_BEFORE = new RegExp(`^(${MARK})(.*)$`, "i");
+const MARK_AFTER = new RegExp(`^(.+?)(${MARK})$`, "i");
+
+/** A bare "$" is whichever dollar was picked; any other mark names its currency, in any case. */
+function currencyOf(mark: string, picked: string): string | undefined {
+  if (mark === "$") return DOLLARS.includes(picked) ? picked : "USD";
+  const upper = mark.toUpperCase();
+  if (upper in CURRENCY_SYMBOLS) return upper;
+  return Object.keys(CURRENCY_SYMBOLS).find((code) => CURRENCY_SYMBOLS[code].toUpperCase() === upper);
+}
+
+/** The number typed, apart from a currency symbol or code written before or after it. */
+function splitCurrency(text: string, picked: string): { number: string; written?: string } {
+  const before = text.match(MARK_BEFORE);
+  if (before) return { number: before[2], written: currencyOf(before[1], picked) };
+  const after = text.match(MARK_AFTER);
+  if (after) return { number: after[1], written: currencyOf(after[2], picked) };
+  return { number: text };
 }
 
 /**
@@ -79,12 +94,18 @@ export function readCost(amountText: string, currency: string): CostReading {
   const text = amountText.replace(/\s/g, "");
   if (!text) return {};
 
+  const { number, written } = splitCurrency(text, currency);
+  // A symbol or code on its own is a price still being typed.
+  if (!number) return {};
+  // A currency typed with the number is the one meant, over the one picked.
+  const chosen = written ?? currency;
+  const plain = NO_CENTS.includes(chosen) && DOT_THOUSANDS.test(number) ? number.replace(/\./g, "") : number;
   // "+ 0" turns a typed "-0" into plain 0.
-  const amount = readAmount(text) + 0;
+  const amount = readAmount(plain) + 0;
   if (!Number.isFinite(amount)) return { problem: "amount" };
-  if (!currency) return { amount, problem: "currency" };
+  if (!chosen) return { amount, problem: "currency" };
 
-  return { amount, cost: { amount, currency } };
+  return { amount, cost: { amount, currency: chosen } };
 }
 
 /**

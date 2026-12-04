@@ -1,29 +1,30 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { Trip, TripLeg, TripPurpose } from "@/lib/domain/types";
-import { readCost } from "@/lib/item-form";
+import type { Money, Trip, TripLeg, TripPurpose } from "@/lib/domain/types";
 import { countriesOf } from "@/lib/reference/destinations";
 import { COUNTRY_LIST, getCountry } from "@/lib/reference/countries";
 import { detectHomeCountry } from "@/lib/reference/home-country";
 import { CURRENCY_SYMBOLS } from "@/lib/reference/fx";
 import { PURPOSES, getPurpose } from "@/lib/trip-purpose";
+import { daysBetween } from "@/lib/rules/shared";
 import { createTrip, updateTrip, type TravelerInput, type TripInput } from "@/lib/store/state";
 import { flagEmoji } from "@/lib/theme";
 import { Celebrate } from "./celebrate";
 import { CoverPicker } from "./cover-picker";
-import { DestinationPicker, unpickedDestination } from "./destination-picker";
+import { DestinationPicker } from "./destination-picker";
 import { Disclosure } from "./disclosure";
-import { BorderlessButton, Field, PrimaryButton, Select, TextInput } from "./form";
+import { BorderlessButton, Field, focusSoon, PrimaryButton, Select, TextInput } from "./form";
 import { InterestPicker } from "./interest-picker";
-import { dayError, legErrors, legInputId, LegsEditor } from "./legs-editor";
+import { dayError, legInputId, LegsEditor } from "./legs-editor";
+import { LineIcon } from "./line-icon";
 import {
-  expiryError,
   pendingNameError,
   travelerExpiryInputId,
   travelerNameInputId,
   TravelerQuickAdd,
 } from "./traveler-quick-add";
+import { tripFormProblems, type Kind } from "./trip-form-problems";
 
 function inDays(days: number): string {
   const date = new Date();
@@ -32,13 +33,8 @@ function inDays(days: number): string {
 }
 
 function nights(start: string, end: string): number {
-  const count = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000);
+  const count = Math.round(daysBetween(start, end));
   return Number.isFinite(count) ? Math.max(0, count) : 0;
-}
-
-/** Focus by id once the render in progress has landed (and opened a section, if it had to). */
-function focusSoon(id: string): void {
-  requestAnimationFrame(() => document.getElementById(id)?.focus());
 }
 
 /** The optional sections a problem can be inside, which must open before it can be fixed. */
@@ -80,6 +76,61 @@ function initial(trip?: Trip): Draft {
   };
 }
 
+/** The budget's currency: the one picked, or else the home currency. */
+function budgetCurrencyOf(draft: Draft): string {
+  const home = getCountry(draft.homeCountry);
+  // The currency list is short; a home currency outside it is not offered as if it were chosen.
+  const defaultCurrency = home && home.currency in CURRENCY_SYMBOLS ? home.currency : "";
+  return draft.budgetCurrency || defaultCurrency;
+}
+
+function resolvedNameOf(draft: Draft): string {
+  const countries = countriesOf(draft.destinations);
+  return draft.name.trim() || countries.map((country) => country.name).join(" & ") || "Untitled trip";
+}
+
+/** What the draft saves as, with the budget read from it. */
+function payloadOf(draft: Draft, budget: Money | undefined) {
+  // Without dates, the window is only provisional — but it still has to be one.
+  const provisional =
+    draft.datesTbd &&
+    (dayError(draft.startDate) || dayError(draft.endDate) || draft.endDate < draft.startDate);
+
+  return {
+    name: resolvedNameOf(draft),
+    destinationCountries: countriesOf(draft.destinations).map((country) => country.code),
+    startDate: provisional ? inDays(30) : draft.startDate,
+    endDate: provisional ? inDays(37) : draft.endDate,
+    datesTbd: draft.datesTbd || undefined,
+    homeCountry: draft.homeCountry.toUpperCase(),
+    purpose: draft.purpose,
+    legs: draft.legs.filter((leg) => leg.countryCode),
+    interests: draft.interests,
+    accentHue: draft.accentHue,
+    budgetAmount: budget?.amount,
+    budgetCurrency: budget?.currency,
+  };
+}
+
+/** The same, as a change to a trip being edited: what Done saves, and each change on the way. */
+function editPatch(draft: Draft, budget: Money | undefined): Partial<Trip> {
+  const payload = payloadOf(draft, budget);
+  return {
+    name: payload.name,
+    destinationCountries: payload.destinationCountries,
+    startDate: payload.startDate,
+    endDate: payload.endDate,
+    datesTbd: payload.datesTbd,
+    homeCountry: payload.homeCountry,
+    purpose: payload.purpose,
+    legs: payload.legs.length ? payload.legs : undefined,
+    // Left out: an existing trip picks its interests in their own section, which saves each
+    // tap. This draft's copy is from when the form opened, and would put those taps back.
+    accentHue: payload.accentHue,
+    budgetTarget: budget,
+  };
+}
+
 /**
  * Where, when, who — and nothing else is required. Every other question lives
  * behind a collapsed row, so someone in a hurry types a destination, accepts
@@ -117,10 +168,9 @@ export function TripForm({
     end: `${uid}-end`,
     budget: `${uid}-budget`,
     currency: `${uid}-currency`,
+    reason: `${uid}-reason`,
   };
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
   const openSection = (section: Section, value: boolean) =>
     setOpen((current) => ({ ...current, [section]: value }));
 
@@ -131,75 +181,90 @@ export function TripForm({
 
   /* ------------------------------------------------------- what is wrong */
 
-  // Nothing to create yet: no name, no destination, and none being typed.
-  const blank = !draft.name.trim() && countries.length === 0 && !destinationQuery.trim();
+  const problemsOf = (next: Draft, query: string) =>
+    tripFormProblems({
+      ...next,
+      mode: trip ? "edit" : "new",
+      destinationQuery: query,
+      travelerName,
+      budgetCurrency: budgetCurrencyOf(next),
+    });
 
-  const destinationPending = unpickedDestination(destinationQuery, draft.destinations);
-
-  const startError = draft.datesTbd ? undefined : dayError(draft.startDate);
-  const endError = draft.datesTbd
-    ? undefined
-    : (dayError(draft.endDate) ??
-      (!startError && draft.endDate < draft.startDate ? "Must be on or after you leave" : undefined));
+  const {
+    blank,
+    problems,
+    startError,
+    endError,
+    expiryProblems,
+    expiryIndex,
+    legsShown,
+    legProblem,
+    budgetAmountError,
+    budgetCurrencyError,
+    budget,
+  } = problemsOf(draft, destinationQuery);
 
   // Travellers are only added here when the trip is new; an existing trip edits them on its own screen.
   const travelerNameError = trip
     ? undefined
     : (pendingNameError(draft.travelers, travelerName) ??
       (attempted && travelerName.trim() ? "Not added yet. Tap Add, or clear the name." : undefined));
-  const expiryProblems = trip ? [] : draft.travelers.map(expiryError);
-  const expiryIndex = expiryProblems.findIndex(Boolean);
 
-  // Legs are only held to the trip while the section that edits them is on screen.
-  const legsShown = countries.length > 1 && !draft.datesTbd;
-  const legProblem = legsShown
-    ? draft.legs
-        .map((leg, index) => ({ leg, index, errors: legErrors(leg, draft.startDate, draft.endDate) }))
-        .find(({ errors }) => errors.startDate || errors.endDate)
-    : undefined;
-
-  // The currency list is short; a home currency outside it is not offered as if it were chosen.
-  const defaultCurrency = home && home.currency in CURRENCY_SYMBOLS ? home.currency : "";
-  const budgetCurrency = draft.budgetCurrency || defaultCurrency;
-  const budgetReading = readCost(draft.budgetAmount, budgetCurrency);
-  const budgetAmountError =
-    budgetReading.problem === "amount"
-      ? "Not an amount"
-      : budgetReading.amount !== undefined && budgetReading.amount <= 0
-        ? "More than 0, or leave it empty"
-        : undefined;
-  const budgetCurrencyError =
-    !budgetAmountError && budgetReading.problem === "currency" ? "Pick a currency" : undefined;
-  const budget = budgetAmountError ? undefined : budgetReading.cost;
+  // A currency typed with the amount is the one that saves, so the picker shows it.
+  const budgetCurrency = budget?.currency ?? budgetCurrencyOf(draft);
   const hasBudget = budget !== undefined;
 
-  /** In the order they are on screen, so the cursor goes to the first one a person would meet. */
-  const problems: { id: string; section?: Section }[] = [
-    destinationPending && { id: ids.destination },
-    startError && { id: ids.start },
-    endError && { id: ids.end },
-    !trip && travelerName.trim() && { id: travelerNameInputId(uid), section: "travelers" as const },
-    expiryIndex >= 0 && { id: travelerExpiryInputId(uid, expiryIndex), section: "travelers" as const },
-    legProblem && {
-      id: legInputId(uid, legProblem.leg.id, legProblem.errors.startDate ? "startDate" : "endDate"),
-      section: "legs" as const,
-    },
-    budgetAmountError && { id: ids.budget, section: "budget" as const },
-    budgetCurrencyError && { id: ids.currency, section: "budget" as const },
-  ].filter((problem): problem is { id: string; section?: Section } => Boolean(problem));
+  /** Where each problem is on screen, and the folded section it is in, if any. */
+  function where(kind: Kind): { id: string; section?: Section } {
+    switch (kind) {
+      case "destination":
+        return { id: ids.destination };
+      case "start":
+        return { id: ids.start };
+      case "end":
+        return { id: ids.end };
+      case "traveler-name":
+        return { id: travelerNameInputId(uid), section: "travelers" };
+      case "traveler-expiry":
+        return { id: travelerExpiryInputId(uid, expiryIndex), section: "travelers" };
+      case "leg":
+        return {
+          id: legInputId(uid, legProblem!.leg.id, legProblem!.errors.startDate ? "startDate" : "endDate"),
+          section: "legs",
+        };
+      case "budget-amount":
+        return { id: ids.budget, section: "budget" };
+      case "budget-currency":
+        return { id: ids.currency, section: "budget" };
+    }
+  }
+
+  /**
+   * Editing a trip saves each change that leaves nothing to fix, as the
+   * interests below the form do, so leaving the screen never loses an edit.
+   * The search is never saved, and picking from it empties it in the same
+   * tap, so what is typed there holds nothing back; Done still points at it.
+   */
+  function change(next: Draft) {
+    setDraft(next);
+    if (!trip) return;
+    const check = problemsOf(next, "");
+    if (!check.blank && check.problems.length === 0) updateTrip(trip.id, editPatch(next, check.budget));
+  }
+
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => change({ ...draft, [key]: value });
 
   // A destination taken off takes its legs with it: the editor could not show them, but they would still be saved.
   function setDestinations(destinations: string[]) {
     const kept = new Set(countriesOf(destinations).map((country) => country.code));
-    setDraft((current) => ({
-      ...current,
+    change({
+      ...draft,
       destinations,
-      legs: current.legs.filter((leg) => kept.has(leg.countryCode.toUpperCase())),
-    }));
+      legs: draft.legs.filter((leg) => kept.has(leg.countryCode.toUpperCase())),
+    });
   }
 
-  const resolvedName =
-    draft.name.trim() || countries.map((country) => country.name).join(" & ") || "Untitled trip";
+  const resolvedName = resolvedNameOf(draft);
   const nightCount = draft.datesTbd || startError || endError ? 0 : nights(draft.startDate, draft.endDate);
 
   // Only worth showing once someone has actually gone past the fast path.
@@ -230,9 +295,10 @@ export function TripForm({
     const [first] = problems;
     if (first) {
       setAttempted(true);
-      if (first.section) openSection(first.section, true);
+      const { id, section } = where(first);
+      if (section) openSection(section, true);
       // After the render that shows the errors and opens the section the first one is in.
-      focusSoon(first.id);
+      focusSoon(id);
       return;
     }
 
@@ -243,61 +309,29 @@ export function TripForm({
       setBurst({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
     }
 
-    // Without dates, the window is only provisional — but it still has to be one.
-    const provisional =
-      draft.datesTbd &&
-      (dayError(draft.startDate) || dayError(draft.endDate) || draft.endDate < draft.startDate);
-
-    const payload = {
-      name: resolvedName,
-      destinationCountries: codes,
-      startDate: provisional ? inDays(30) : draft.startDate,
-      endDate: provisional ? inDays(37) : draft.endDate,
-      datesTbd: draft.datesTbd || undefined,
-      homeCountry: draft.homeCountry.toUpperCase(),
-      purpose: draft.purpose,
-      legs: draft.legs.filter((leg) => leg.countryCode),
-      interests: draft.interests,
-      accentHue: draft.accentHue,
-      budgetAmount: budget?.amount,
-      budgetCurrency: budget?.currency,
-    };
-
     if (trip) {
-      updateTrip(trip.id, {
-        name: payload.name,
-        destinationCountries: codes,
-        startDate: payload.startDate,
-        endDate: payload.endDate,
-        datesTbd: payload.datesTbd,
-        homeCountry: payload.homeCountry,
-        purpose: payload.purpose,
-        legs: payload.legs.length ? payload.legs : undefined,
-        interests: payload.interests.length ? payload.interests : undefined,
-        accentHue: payload.accentHue,
-        budgetTarget: budget,
-      });
+      updateTrip(trip.id, editPatch(draft, budget));
       onDone(trip.id);
       return;
     }
 
-    onDone(createTrip({ ...payload, travelers: draft.travelers } satisfies TripInput));
+    onDone(createTrip({ ...payloadOf(draft, budget), travelers: draft.travelers } satisfies TripInput));
   }
 
   return (
     <div className="flex flex-col gap-4">
       {/* ---------------------------------------------- the fast path */}
-      <Field label="Where are you going?">
-        <DestinationPicker
-          selected={draft.destinations}
-          onChange={setDestinations}
-          query={destinationQuery}
-          onQueryChange={setDestinationQuery}
-          inputId={ids.destination}
-          unpicked={attempted}
-          autoFocus={!trip}
-        />
-      </Field>
+      {/* Not in a Field: the picker labels its search itself, so the suggestions stay out of the name. */}
+      <DestinationPicker
+        label="Where are you going?"
+        selected={draft.destinations}
+        onChange={setDestinations}
+        query={destinationQuery}
+        onQueryChange={setDestinationQuery}
+        inputId={ids.destination}
+        unpicked={attempted}
+        autoFocus={!trip}
+      />
 
       {countries.length > 0 && <OnTheGround codes={codes} homeCode={draft.homeCountry} />}
 
@@ -321,17 +355,21 @@ export function TripForm({
           {/* Full 44px button; the negative margins keep the header row slim. */}
           <BorderlessButton
             type="button"
-            onClick={() => set("datesTbd", !draft.datesTbd)}
+            // A trip without dates holds only a placeholder window, so turning its dates back on
+            // saves nothing until a date is typed, or Done.
+            onClick={() =>
+              trip && draft.datesTbd ? setDraft({ ...draft, datesTbd: false }) : set("datesTbd", !draft.datesTbd)
+            }
             className="-my-2 -mr-3"
           >
-            {draft.datesTbd ? "I know the dates" : "No dates yet"}
+            {draft.datesTbd ? "I know the dates" : "Skip dates for now"}
           </BorderlessButton>
         </div>
 
         {draft.datesTbd ? (
           <p className="mt-2 text-footnote text-ink-soft">
-            Fine — file ideas now and add dates later. Anything that depends on when you travel
-            (visa lead times, weather, jet lag) stays quiet until you do.
+            Fine. File ideas now and add dates later. Visa and passport checks, weather and jet lag
+            stay quiet until you do.
           </p>
         ) : (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -416,23 +454,26 @@ export function TripForm({
           </Disclosure>
         )}
 
-        <Disclosure
-          label="Personalize suggestions"
-          hint="Pick what you are into, for Discover"
-          summary={draft.interests.length > 0 ? `${draft.interests.length} picked` : undefined}
-        >
-          {purpose?.suppressSuggestions && (
-            <p className="mb-3 rounded-control bg-surface-2 px-3 py-2 text-footnote text-ink-soft">
-              You picked {purpose.label}, so Discover stays quiet by default. Picking interests here
-              turns it back on.
-            </p>
-          )}
-          <InterestPicker
-            selected={draft.interests}
-            onChange={(interests) => set("interests", interests)}
-            min={0}
-          />
-        </Disclosure>
+        {/* Interests are only picked here when the trip is new; an existing trip picks them on its own screen. */}
+        {!trip && (
+          <Disclosure
+            label="Personalise suggestions"
+            hint="Pick what you are into, for Discover"
+            summary={draft.interests.length > 0 ? `${draft.interests.length} picked` : undefined}
+          >
+            {purpose?.suppressSuggestions && (
+              <p className="mb-3 rounded-control bg-surface-2 px-3 py-2 text-footnote text-ink-soft">
+                You picked {purpose.label}, so Discover stays quiet by default. Picking interests here
+                turns it back on.
+              </p>
+            )}
+            <InterestPicker
+              selected={draft.interests}
+              onChange={(interests) => set("interests", interests)}
+              min={0}
+            />
+          </Disclosure>
+        )}
 
         <Disclosure
           label="Rough budget"
@@ -533,16 +574,23 @@ export function TripForm({
         </p>
       )}
 
-      <PrimaryButton onClick={submit} disabled={blank}>
+      <PrimaryButton onClick={submit} disabled={blank} aria-describedby={blank ? ids.reason : undefined}>
         {submitLabel}
       </PrimaryButton>
 
       <Celebrate at={burst} onDone={() => setBurst(undefined)} />
 
-      {!trip && !wentDeep && (
-        <p className="text-center text-caption text-ink-soft">
-          Everything above the button is optional — a destination is enough to start.
+      {blank ? (
+        <p id={ids.reason} className="text-center text-caption text-ink-soft">
+          {`Add a destination or a name to ${trip ? "save" : "create"} the trip.`}
         </p>
+      ) : (
+        !trip &&
+        !wentDeep && (
+          <p className="text-center text-caption text-ink-soft">
+            Everything above the button is optional: a destination is enough to start.
+          </p>
+        )
       )}
     </div>
   );
@@ -573,20 +621,21 @@ function PurposeChips({
               type="button"
               onClick={() => onChange(active ? undefined : purpose.id)}
               aria-pressed={active}
-              className={`press tap flex min-h-8 shrink-0 items-center gap-1 rounded-badge border px-3 text-footnote ${
+              className={`press tap flex min-h-8 shrink-0 items-center gap-2 rounded-badge border px-3 text-footnote ${
                 active
                   ? "border-accent bg-accent-soft text-accent-strong"
                   : "border-line bg-surface text-ink-soft"
               }`}
             >
-              <span aria-hidden="true">{purpose.emoji}</span> {purpose.label}
+              <LineIcon name={purpose.icon} size={16} />
+              {purpose.label}
             </button>
           );
         })}
       </div>
 
       <p className="text-caption text-ink-soft">
-        {chosen ? chosen.effect : "Optional — it only changes what gets pre-filled."}
+        {chosen ? chosen.effect : "Optional. It only changes what gets pre-filled."}
       </p>
     </div>
   );

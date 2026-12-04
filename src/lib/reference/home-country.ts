@@ -87,7 +87,13 @@ function known(code: string | undefined): string | undefined {
 export function homeCountryFrom(locale?: string, timeZone?: string): string {
   // A locale region is the stronger signal when it exists: "en-GB" is a
   // deliberate setting, while a timezone can just be where the laptop booted.
-  const region = locale?.split("-")[1];
+  // The parser finds the region past a script tag: "zh-Hant-TW" is Taiwan.
+  let region: string | undefined;
+  try {
+    region = locale ? new Intl.Locale(locale).region : undefined;
+  } catch {
+    // A malformed setting throws, and counts as naming no region.
+  }
   const fromLocale = known(region);
   if (fromLocale) return fromLocale;
 

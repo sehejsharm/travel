@@ -10,7 +10,7 @@ claims. Every differentiator below is a feature you can open and use today.
 **App name (Apple, 30 char max):** `Manifest: Trip Checker`
 **Subtitle (Apple, 30 char max):** `Files bookings, finds problems`
 
-**Title (Play, 30 char max):** `Manifest — Trip Planner`
+**Title (Play, 30 char max):** `Manifest: Trip Planner`
 **Short description (Play, 80 char max):**
 `Your bookings, filed automatically — then checked for what ruins trips.`
 
@@ -165,7 +165,7 @@ Ship at `/press` or as a zip:
 - The 1024 store tile (`/icons/store`)
 - The OpenGraph card (`/opengraph-image`)
 - Five device screenshots, framed and unframed
-- Palette: `#0b1116` ink, `#c1793d` brand copper (`#9c5e2c` on filled buttons), `#f4f6f3` paper
+- Palette: the mark in `#c1793d` brand copper on its `#0b1116` plate; the app in Sea glass, `#00625e` primary on a `#f3f7f6` page (`#59b8b2` on `#0f1719` in dark mode)
 - Typefaces: none bundled. The app uses each device's system face: San Francisco on Apple devices, Segoe UI on Windows, Roboto on Android
 
 **One-paragraph description for press and review sites:**

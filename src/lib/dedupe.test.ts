@@ -38,6 +38,16 @@ describe("duplicate detection", () => {
     expect(found[0].reason).toContain("Same confirmation code");
   });
 
+  it("reads an accent as the letter under it", () => {
+    const found = findDuplicates(draft({ title: "Café de Flore" }), [item({ title: "Cafe de Flore" })]);
+    expect(found).toHaveLength(1);
+  });
+
+  it("joins a name across its apostrophe, so O'Hare and OHare are one word", () => {
+    const found = findDuplicates(draft({ title: "O'Hare Hilton" }), [item({ title: "OHare Hilton" })]);
+    expect(found).toHaveLength(1);
+  });
+
   it("leaves genuinely different items alone", () => {
     expect(findDuplicates(draft({ title: "Ramen cooking class" }), [item()])).toEqual([]);
   });

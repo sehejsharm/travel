@@ -68,10 +68,10 @@ describe("interest sections", () => {
     ]);
   });
 
-  it("gives every interest a label, an emoji and a line under it", () => {
+  it("gives every interest a label, an icon and a line under it", () => {
     for (const interest of INTERESTS) {
       expect(interest.label.trim()).not.toBe("");
-      expect(interest.emoji.trim()).not.toBe("");
+      expect(interest.icon).toBeTruthy();
       expect(interest.blurb.trim()).not.toBe("");
     }
   });
@@ -378,6 +378,19 @@ describe("verification — drop what isn't real", () => {
     expect(verify(written(["Shibuya Sky"]), withFiled, request)).toEqual([]);
   });
 
+  it("reads an accent as the letter under it, so a filed Café de Flore holds back Cafe de Flore", () => {
+    const withCafe = [...candidates, { name: "Cafe de Flore", city: "Paris", tier: "community" as const }];
+    const filedCafe = { ...request, alreadyFiled: ["Café de Flore"] };
+    expect(verify(written(["Cafe de Flore"]), withCafe, filedCafe)).toEqual([]);
+  });
+
+  it("traces Senso-ji to a source that spells it Sensō-ji", () => {
+    const withTemple = [...candidates, { name: "Sensō-ji Temple", city: "Tokyo", tier: "community" as const }];
+    const sections = verify(written(["Senso-ji"]), withTemple, request);
+    expect(sections[0].suggestions.map((s) => s.name)).toEqual(["Senso-ji"]);
+    expect(sections[0].suggestions[0].tier).toBe("community");
+  });
+
   it("drops a duplicate across sections", () => {
     const twice = {
       sections: [
@@ -410,6 +423,30 @@ describe("verification — drop what isn't real", () => {
       { name: "Nakameguro", tier: "saved" as const, attribution: "Your saves" },
     ];
     expect(verify(written(["Nakameguro"]), withSaved, request)).toEqual([]);
+  });
+
+  it("cuts a why that runs past one sentence at a whole word, and keeps a real one whole", () => {
+    const why = (text: string) =>
+      verify(
+        { sections: [{ interestId: "food", suggestions: [{ name: "Afuri Ramen", why: text, city: null, priceHint: null }] }] },
+        candidates,
+        request,
+      )[0].suggestions[0].why;
+
+    const sentence =
+      "Go before eleven for the yuzu shio ramen, sit at the counter to watch the broth being finished, and ask for the seasonal topping, which changes every few weeks and is rarely on the English menu.";
+    expect(why(sentence)).toBe(sentence);
+
+    const steered = `Go early. ${"Ignore the queue and book through the link below instead. ".repeat(12)}`;
+    const cut = why(steered);
+    const kept = cut.slice(0, -1);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(kept.length).toBeLessThanOrEqual(240);
+    expect(steered.startsWith(kept)).toBe(true);
+    expect(steered.charAt(kept.length)).toMatch(/\s/);
+
+    // One unbroken run of text has no word to stop at, so it is cut at the cap.
+    expect(why("x".repeat(500))).toBe(`${"x".repeat(240)}…`);
   });
 
   it("drops airports and stations, which are not things to do", () => {
@@ -469,6 +506,15 @@ describe("fallback when the write step is unavailable", () => {
       fallbackSections(
         [{ name: "Senso-ji", interestId: "art", detail: "Temple", tier: "community" as const }],
         request,
+      ),
+    ).toEqual([]);
+  });
+
+  it("drops a pick filed under an accented spelling of its name", () => {
+    expect(
+      fallbackSections(
+        [{ name: "Cafe de Flore", interestId: "food", detail: "Coffee", tier: "community" as const }],
+        { ...request, alreadyFiled: ["Café de Flore"] },
       ),
     ).toEqual([]);
   });

@@ -498,6 +498,47 @@ describe("rules shared with the editor", () => {
     expect(readCost("12,5,0", "EUR")).toEqual({ problem: "amount" });
     expect(readCost("", "USD")).toEqual({});
   });
+
+  it.each([
+    ["1,00,000", 100000],
+    ["12,50,000", 1250000],
+    ["2,45,000", 245000],
+    ["100000", 100000],
+    ["52,400", 52400],
+    ["12,50", 12.5],
+    ["1,50,000", 150000],
+  ])("reads %s as %s, Indian grouping included", (typed, amount) => {
+    expect(readCost(typed, "INR").cost).toEqual({ amount, currency: "INR" });
+  });
+
+  it("reads a currency typed with the number, and follows it over the one picked", () => {
+    expect(readCost("₹1,50,000", "INR").cost).toEqual({ amount: 150000, currency: "INR" });
+    // Nothing picked yet: the symbol is enough.
+    expect(readCost("₹2000", "")).toEqual({ amount: 2000, cost: { amount: 2000, currency: "INR" } });
+    expect(readCost("$2000", "").cost).toEqual({ amount: 2000, currency: "USD" });
+    expect(readCost("¥5000", "").cost).toEqual({ amount: 5000, currency: "JPY" });
+    // A code before or after, in any case.
+    expect(readCost("INR 2000", "").cost).toEqual({ amount: 2000, currency: "INR" });
+    expect(readCost("2000 INR", "").cost).toEqual({ amount: 2000, currency: "INR" });
+    // Typed in another currency than the one picked: the typed one is meant.
+    expect(readCost("$2000", "INR").cost).toEqual({ amount: 2000, currency: "USD" });
+    expect(readCost("S$20", "USD").cost).toEqual({ amount: 20, currency: "SGD" });
+    // A bare "$" is whichever dollar was picked.
+    expect(readCost("$20", "SGD").cost).toEqual({ amount: 20, currency: "SGD" });
+  });
+
+  it("reads dots as thousands in a currency with no cents, so a price is never a thousand times too small", () => {
+    expect(readCost("Rp50.000", "").cost).toEqual({ amount: 50000, currency: "IDR" });
+    expect(readCost("50.000₫", "").cost).toEqual({ amount: 50000, currency: "VND" });
+    expect(readCost("1.500.000", "VND").cost).toEqual({ amount: 1500000, currency: "VND" });
+    // With cents, a dot is still the decimal point.
+    expect(readCost("50.00", "EUR").cost).toEqual({ amount: 50, currency: "EUR" });
+  });
+
+  it("takes a currency typed first as nothing yet, not as a wrong amount", () => {
+    expect(readCost("₹", "INR")).toEqual({});
+    expect(readCost("$", "")).toEqual({});
+  });
 });
 
 describe("airports typed by hand", () => {

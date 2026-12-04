@@ -1,0 +1,36 @@
+name: CI
+
+# Every push to main goes live on Vercel at once, so the same checks run on
+# each pull request, and block it once branch protection on main requires the
+# `check` job, and on main itself after it lands.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Reading the code is all these checks need.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request makes an older run moot.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx vitest run
+      # No secrets: the build needs none, and the site address falls back
+      # when NEXT_PUBLIC_SITE_URL is unset.
+      - run: npm run build
+      - run: npm run holidays:check

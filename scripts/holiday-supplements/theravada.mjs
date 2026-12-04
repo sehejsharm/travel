@@ -21,7 +21,7 @@
  * depends on the machine's time zone.
  */
 import Holidays from "date-holidays";
-import { addDays, runs, thaiLeapMonthYear, thaiLunarDate, ymd } from "./festivals.mjs";
+import { addDays, runs, thaiLeapMonthYear, thaiLunarDate, weekdayOf, ymd } from "./festivals.mjs";
 import { indiaEntries } from "./india.mjs";
 
 // ---------------------------------------------------------------------------
@@ -34,11 +34,6 @@ const SUN = 0;
 
 const LUNAR = "Lunar date, estimated: the official date can differ by a day.";
 const ISLAMIC = "Islamic lunar date, estimated: the official date can differ by a day";
-
-function weekdayOf(iso) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-}
 
 const isWeekend = (iso) => [SAT, SUN].includes(weekdayOf(iso));
 

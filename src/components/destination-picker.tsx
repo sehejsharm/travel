@@ -24,6 +24,7 @@ export function unpickedDestination(query: string, selected: string[]): "pick" |
  * behind it that switches on the visa, plug, currency and weather checks.
  */
 export function DestinationPicker({
+  label,
   selected,
   onChange,
   query,
@@ -32,6 +33,12 @@ export function DestinationPicker({
   unpicked = false,
   autoFocus = false,
 }: {
+  /**
+   * The search's visible name, drawn like a Field's. It labels the search
+   * alone: a label around the whole picker would read its suggestions into
+   * the name.
+   */
+  label: string;
   selected: string[];
   onChange: (next: string[]) => void;
   /**
@@ -43,9 +50,8 @@ export function DestinationPicker({
   inputId: string;
   /**
    * Set by the form when it was submitted with text still typed here, which
-   * turns the note under the search into an error. Drawn here rather than by
-   * the Field around the picker: the search names itself, so a Field's error
-   * would not reach a screen reader.
+   * turns the note under the search into an error, drawn here under the
+   * search it describes.
    */
   unpicked?: boolean;
   autoFocus?: boolean;
@@ -87,12 +93,14 @@ export function DestinationPicker({
 
   return (
     <div className="flex flex-col gap-2">
+      <label htmlFor={inputId} className="text-footnote font-medium text-ink-soft">
+        {label}
+      </label>
       <TextInput
         id={inputId}
         value={query}
         autoFocus={autoFocus}
         autoComplete="off"
-        aria-label="Search for a city or country"
         aria-invalid={error ? true : undefined}
         aria-describedby={error || note ? noteId : undefined}
         placeholder="Kyoto, Portugal, Mexico City…"
@@ -106,7 +114,7 @@ export function DestinationPicker({
       />
 
       {error ? (
-        <p id={noteId} className="text-caption text-critical">
+        <p id={noteId} className="text-caption text-critical status-critical">
           {error}
         </p>
       ) : (

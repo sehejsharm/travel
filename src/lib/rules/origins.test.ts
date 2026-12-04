@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Traveler, Trip, TripItem } from "../domain/types";
 import { generatePacking } from "../checklists";
 import { offersFor } from "../partners";
-import { visaAssistance } from "./compliance";
+import { localProvider, type EntryRequirementsProvider } from "../reference/entry-requirements";
+import { entryRequirements, visaAssistance } from "./compliance";
 import { runChecks } from "./index";
 import { customsAllowance } from "./logistics";
 import { jetLag, powerCompatibility } from "./prep";
@@ -182,7 +183,7 @@ describe("origin is not nationality", () => {
     const berlin = trip({ travelers: [traveler({ originCountry: "DE" })] });
     const flags = runChecks(berlin, [], NOW);
     expect(flags.some((flag) => flag.id === "visa:tr1:JP")).toBe(true);
-    expect(flags.find((flag) => flag.id === "visa:tr1:JP")!.detail).toMatch(/IN passport/);
+    expect(flags.find((flag) => flag.id === "visa:tr1:JP")!.detail).toMatch(/passport from India/);
   });
 });
 
@@ -252,5 +253,92 @@ describe("naming a subset of the party", () => {
         traveler({ id: "tr3", name: "Rhea" }),
       ]),
     ).toBe("Sehej, Ana and Rhea");
+  });
+});
+
+/**
+ * Table 5 of the review, the rows with dates known: who is told they need
+ * what, passport to destination. The expiry is far ahead, so only the entry
+ * rules and the visa help speak.
+ */
+describe("who is told they need what", () => {
+  function told(passportCountry: string, destination: string, needsVisaHelp: boolean): string[] {
+    const t = trip({
+      destinationCountries: [destination],
+      startDate: "2026-10-14",
+      endDate: "2026-10-22",
+      travelers: [traveler({ passportCountry, needsVisaHelp })],
+    });
+    return [...entryRequirements(ctx(t)), ...visaAssistance(ctx(t))].map(
+      (flag) => `${flag.severity}: ${flag.title}`,
+    );
+  }
+
+  it.each([
+    ["JP", "JP", true, ["info: Sehej has no visa to arrange for this trip"]],
+    [
+      "US",
+      "GB",
+      true,
+      ["warning: United Kingdom: UK ETA required before travel", "warning: Walk Sehej through the visa paperwork"],
+    ],
+    [
+      "IN",
+      "ID",
+      true,
+      ["warning: Sehej gets a visa on arrival in Indonesia", "warning: Walk Sehej through the visa paperwork"],
+    ],
+    [
+      "IN",
+      "AE",
+      true,
+      ["critical: Sehej needs a visa for United Arab Emirates", "warning: Walk Sehej through the visa paperwork"],
+    ],
+    ["FR", "JP", false, ["warning: Entry rules for Japan are not in the dataset"]],
+    ["US", "JP", true, ["info: Sehej has no visa to arrange for this trip"]],
+    ["IN", "JP", false, ["critical: Sehej needs a visa for Japan"]],
+    [
+      "",
+      "JP",
+      true,
+      [
+        "info: Add Sehej's passport country to check Japan entry rules",
+        "warning: Add Sehej's passport country to walk them through the visa",
+      ],
+    ],
+  ] as const)("%s passport to %s, visa help asked: %s", (passport, destination, asked, expected) => {
+    expect(told(passport, destination, asked)).toEqual(expected);
+  });
+
+  it("asks nothing of someone going home on their own passport, whatever its case", () => {
+    expect(told("jp", "JP", false)).toEqual([]);
+  });
+
+  it("does not apply the six-month rule to the passport's own country", () => {
+    const home = trip({
+      destinationCountries: ["JP"],
+      endDate: "2026-10-22",
+      travelers: [traveler({ passportCountry: "JP", passportExpiry: "2027-01-01" })],
+    });
+    expect(entryRequirements(ctx(home)).filter((flag) => flag.id.startsWith("passport"))).toEqual([]);
+  });
+
+  it("still wants the passport to outlast a trip home", () => {
+    const home = trip({
+      destinationCountries: ["JP"],
+      endDate: "2026-10-22",
+      travelers: [traveler({ passportCountry: "JP", passportExpiry: "2026-10-20" })],
+    });
+    const found = entryRequirements(ctx(home)).find((flag) => flag.id.startsWith("passport:"));
+    expect(found?.title).toBe("Sehej's passport expires too soon for Japan");
+  });
+
+  it("lists no visa steps for the passport's own country, whatever the data says", () => {
+    const strict: EntryRequirementsProvider = {
+      lookup: (passport, destination) => ({ ...localProvider.lookup(passport, destination), outcome: "visa-required" }),
+    };
+    const home = trip({ destinationCountries: ["JP"], travelers: [traveler({ passportCountry: "JP", needsVisaHelp: true })] });
+
+    expect(visaAssistance(ctx(home), strict).map((flag) => flag.id)).toEqual(["visa-help-clear:tr1"]);
   });
 });

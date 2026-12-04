@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BORDERLESS_BUTTON_CLASSES, PRIMARY_BUTTON_CLASSES } from "@/components/styles";
+import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
 import { Card, EmptyState, ScreenHeader, ScreenSkeleton, SectionTitle, Stat } from "@/components/ui";
 import { SOURCE_LABELS } from "@/lib/domain/types";
 import { formatMoney } from "@/lib/reference/fx";
@@ -11,7 +11,7 @@ import { useTripView } from "@/lib/store/use-store";
 
 const STATUS_COPY = {
   upcoming: "This trip has not started yet, so this is a preview of what the recap will hold.",
-  "under way": "You are on this trip now — the numbers move as things get filed.",
+  "under way": "You are on this trip now. The numbers move as things get filed.",
   complete: "Here is how the trip actually went.",
 } as const;
 
@@ -37,13 +37,18 @@ export default function RecapScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <ScreenHeader eyebrow="Recap" title={trip.name} meta={STATUS_COPY[recap.status]} />
+      <ScreenHeader
+        eyebrow={trip.name}
+        back={{ label: "More", href: "/more" }}
+        title="Trip recap"
+        meta={STATUS_COPY[recap.status]}
+      />
 
       <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat label="Nights" value={String(recap.nights)} />
         <Stat label="Places" value={String(recap.placesVisited)} />
         <Stat label="Activities" value={String(recap.activities)} />
-        <Stat label="Countries" value={recap.countries.join(", ") || "—"} />
+        <Stat label="Countries" value={recap.countries.join(", ") || "None"} />
         <Stat label="Booked" value={formatMoney(recap.booked, recap.currency)} />
         <Stat label="Estimated" value={formatMoney(recap.estimated, recap.currency)} />
       </div>
@@ -64,7 +69,7 @@ export default function RecapScreen() {
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
                   <div
-                    className="h-full rounded-full bg-teal"
+                    className="h-full rounded-full bg-ink-soft"
                     style={{ width: `${(count / Math.max(1, items.length)) * 100}%` }}
                   />
                 </div>
@@ -76,7 +81,7 @@ export default function RecapScreen() {
             <p className="mt-4 border-t border-line pt-3 text-subheadline text-ink-soft">
               Most of this trip arrived as{" "}
               <span className="font-medium text-ink">{SOURCE_LABELS[mostUsed.source]}</span>{" "}
-              content — {mostUsed.count} of {items.length} items.
+              content: {mostUsed.count} of {items.length} items.
             </p>
           )}
         </Card>
@@ -93,10 +98,6 @@ export default function RecapScreen() {
           </Card>
         </section>
       )}
-
-      <Link href="/more" className={`${BORDERLESS_BUTTON_CLASSES} -ml-3 self-start`}>
-        Back to more
-      </Link>
     </div>
   );
 }

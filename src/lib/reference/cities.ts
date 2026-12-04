@@ -169,7 +169,3 @@ export const COUNTRY_LATITUDE: Record<string, number> = (() => {
     ]),
   );
 })();
-
-export function citiesIn(countryCode: string): City[] {
-  return CITIES.filter((city) => city.countryCode === countryCode.toUpperCase());
-}

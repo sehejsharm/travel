@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { logAnthropicFailure } from "../anthropic-log";
 import type { Candidate } from "./types";
 
 /**
@@ -64,7 +65,7 @@ Search for current recommendations. For each place, note its exact name, the nei
 
     return collect(response);
   } catch (error) {
-    logFailure(error);
+    logAnthropicFailure("Web search", error);
     return null;
   }
 }
@@ -99,19 +100,6 @@ function collect(response: Anthropic.Message): SearchFindings | null {
   if (!text) return null;
 
   return { text, citations };
-}
-
-/** The web tier yielding nothing is normal, so it warns and never throws. */
-function logFailure(error: unknown): void {
-  if (error instanceof Anthropic.AuthenticationError) {
-    console.warn("Web search skipped: credentials rejected.");
-  } else if (error instanceof Anthropic.RateLimitError) {
-    console.warn("Web search skipped: rate limited.");
-  } else if (error instanceof Anthropic.APIError) {
-    console.warn(`Web search failed (${error.status}): ${error.message}`);
-  } else {
-    console.warn("Web search failed:", error);
-  }
 }
 
 /** Candidates straight from the citation list, for when the write step fails. */

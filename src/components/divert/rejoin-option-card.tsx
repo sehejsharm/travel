@@ -103,7 +103,7 @@ export function RejoinOptionCard({
     >
       <div className="p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Chip tone={catchUp ? "accent" : "ok"}>{catchUp ? "Rejoin point" : "Group joins you"}</Chip>
+          <Chip>{catchUp ? "Rejoin point" : "Group joins you"}</Chip>
           {chosen && <Chip tone="accent">Your plan</Chip>}
           {!option.feasible && <Chip tone="warning">Does not work in time</Chip>}
           {standIn && <Chip tone="warning">Stand-in</Chip>}
@@ -195,7 +195,7 @@ export function RejoinOptionCard({
           }
           className={`${BORDERLESS_BUTTON_CLASSES} shrink-0`}
         >
-          Maps ↗
+          Maps
         </a>
       </div>
     </Card>

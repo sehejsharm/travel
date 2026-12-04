@@ -1,5 +1,6 @@
 import type { PlaceRef } from "../domain/types";
 import { groundPlace } from "../reference/places";
+import { fold } from "../reference/text";
 import type { AdviceRequest, AdviceSection, Candidate, Suggestion } from "./types";
 
 /** The shape the write step returns, before any of it has been believed. */
@@ -21,14 +22,14 @@ export function verify(
   findingsText?: string,
 ): AdviceSection[] {
   const haystack = findingsText?.toLowerCase() ?? "";
-  const filed = new Set(request.alreadyFiled.map(normalize));
+  const filed = new Set(request.alreadyFiled.map(fold));
   const seen = new Set<string>();
 
   return written.sections
     .map((section) => ({
       interestId: section.interestId,
       suggestions: section.suggestions.flatMap((suggestion, index): Suggestion[] => {
-        const key = normalize(suggestion.name);
+        const key = fold(suggestion.name);
         if (!key || seen.has(key) || filed.has(key)) return [];
 
         const source = candidates.find((candidate) => namesMatch(candidate.name, suggestion.name));
@@ -47,7 +48,7 @@ export function verify(
             id: `${section.interestId}-${index}-${key.slice(0, 24)}`,
             interestId: section.interestId,
             name: suggestion.name,
-            why: suggestion.why,
+            why: capWhy(suggestion.why),
             place: placeFor(suggestion.name, suggestion.city ?? source?.city, request),
             tier: source?.tier ?? "web",
             attribution: source?.attribution,
@@ -70,14 +71,14 @@ export function fallbackSections(
   candidates: Candidate[],
   request: AdviceRequest,
 ): AdviceSection[] {
-  const filed = new Set(request.alreadyFiled.map(normalize));
+  const filed = new Set(request.alreadyFiled.map(fold));
   const seen = new Set<string>();
   const byInterest = new Map<string, Suggestion[]>();
 
   for (const candidate of candidates) {
     if (candidate.tier !== "community" || !candidate.interestId || !candidate.detail) continue;
 
-    const key = normalize(candidate.name);
+    const key = fold(candidate.name);
     if (!key || seen.has(key) || filed.has(key) || isTransit(candidate.name)) continue;
     seen.add(key);
 
@@ -99,6 +100,21 @@ export function fallbackSections(
   return request.interests
     .filter((interestId) => byInterest.has(interestId))
     .map((interestId) => ({ interestId, suggestions: byInterest.get(interestId)! }));
+}
+
+/**
+ * The write step is asked for one sentence. A long one runs to about 200
+ * characters, and the route already holds a place's one-line detail to 240,
+ * so the same cap leaves an honest sentence whole. Anything longer is not
+ * what was asked for, and may be a planted web page steering the model.
+ */
+const MAX_WHY = 240;
+
+/** Cut back to the last whole word under the cap, and say it was cut. */
+function capWhy(why: string): string {
+  if (why.length <= MAX_WHY) return why;
+  const lastSpace = why.slice(0, MAX_WHY + 1).search(/\s\S*$/);
+  return `${why.slice(0, lastSpace > 0 ? lastSpace : MAX_WHY).trimEnd()}…`;
 }
 
 /**
@@ -126,18 +142,10 @@ function placeFor(name: string, city: string | undefined, request: AdviceRequest
   };
 }
 
-function normalize(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /** Loose enough for "Senso-ji Temple" to match "Senso-ji", strict otherwise. */
 function namesMatch(a: string, b: string): boolean {
-  const left = normalize(a);
-  const right = normalize(b);
+  const left = fold(a);
+  const right = fold(b);
   if (!left || !right) return false;
   return left === right || left.includes(right) || right.includes(left);
 }

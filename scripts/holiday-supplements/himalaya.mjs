@@ -25,7 +25,7 @@
  * strings built with Date.UTC, and instants are Julian days.
  */
 import Holidays from "date-holidays";
-import { orthodoxEaster } from "./festivals.mjs";
+import { addDays, orthodoxEaster, weekdayOf as weekday } from "./festivals.mjs";
 import { dateOf, isoOfJdn, monthCounts, monthSpan, newYear } from "./_tibetan-calendar.mjs";
 import { bsMonthCloseCall, bsToIso, rules, tithiDays } from "./_nepali-calendar.mjs";
 
@@ -42,11 +42,6 @@ function note(...parts) {
   return kept
     .map((part, index) => (/[.!?]$/.test(part) || (index === kept.length - 1 && part === ISLAMIC) ? part : `${part}.`))
     .join(" ");
-}
-
-function addDays(iso, days) {
-  const [year, month, date] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
 }
 
 const inYear = (year) => (iso) => iso.startsWith(`${year}-`);
@@ -381,12 +376,6 @@ const RADONITSA_REGIONS = [
   "Penza Oblast", "Republic of Adygea", "Republic of Dagestan", "Saratov Oblast", "Stavropol Krai",
 ];
 const RADONITSA_NOTE = `Day off in ${RADONITSA_REGIONS.slice(0, -1).join(", ")} and ${RADONITSA_REGIONS.at(-1)}`;
-
-/** The weekday (0 Sunday) a date falls on. */
-function weekday(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-}
 
 /** The first `weekday` on or after a date. */
 const onOrAfter = (iso, day) => addDays(iso, (day - weekday(iso) + 7) % 7);

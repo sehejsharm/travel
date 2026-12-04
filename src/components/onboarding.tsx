@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { BRAND, CHECK_PATH, STUB_PATH } from "@/lib/brand";
 import { BorderlessButton, PrimaryButton } from "./form";
@@ -16,7 +17,7 @@ const STEPS: { title: string; body: string; art: "add" | "cabinet" | "checks" | 
   },
   {
     title: "It comes back filed",
-    body: "Dates, prices, confirmation numbers and a place on the map — pulled out and sorted into your cabinet, without you typing any of it.",
+    body: "Dates, prices, confirmation numbers and a place on the map: pulled out and sorted into your cabinet, without you typing any of it.",
     art: "cabinet",
   },
   {
@@ -26,7 +27,7 @@ const STEPS: { title: string; body: string; art: "add" | "cabinet" | "checks" | 
   },
   {
     title: "Your trip stays on this device",
-    body: "No account, and it works with no signal — exactly when you need a booking reference most. Our server reads what you send it and keeps none of it.",
+    body: "No account, and it works with no signal, exactly when you need a booking reference most. Our server reads what you send it and keeps none of it.",
     art: "ready",
   },
 ];
@@ -52,6 +53,7 @@ export function Onboarding() {
   const seen = useSyncExternalStore(noop, alreadySeen, () => true);
   const [step, setStep] = useState(0);
   const [closed, setClosed] = useState(false);
+  const router = useRouter();
 
   if (seen || closed) return null;
 
@@ -79,7 +81,12 @@ export function Onboarding() {
           </BorderlessButton>
           <PrimaryButton
             type="button"
-            onClick={() => (last ? finish() : setStep(step + 1))}
+            onClick={() => {
+              if (!last) return setStep(step + 1);
+              // The button promises a trip, so it opens one rather than only closing the tour.
+              finish();
+              router.push("/trip/new");
+            }}
             className="flex-1"
           >
             {last ? "Start my trip" : "Next"}

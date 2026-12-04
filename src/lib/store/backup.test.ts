@@ -1,13 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Trip } from "../domain/types";
+import { runChecks } from "../rules";
 import type { AppState } from "./state";
-import { sampleState } from "./state";
+import { emptyState, getSnapshot, replaceState, sampleState, wipeEverything } from "./state";
 import {
   backupFilename,
   backupSizeError,
   buildBackup,
   BACKUP_VERSION,
   MAX_BACKUP_BYTES,
+  restore,
   type Backup,
+  type RestoreMode,
 } from "./backup";
 import { parseBackup } from "./backup-parse";
 
@@ -375,4 +379,95 @@ describe("backup records", () => {
     if ("error" in parsed) throw new Error(parsed.error);
     expect(parsed.state.activeTripId).toBe("t1");
   });
+});
+
+/**
+ * Table 9 of the review: a file of two trips for an Indian passport, read,
+ * restored, then checked. Trip A goes to Japan (no months of passport validity
+ * beyond the trip) or Japan and Thailand (six), and its end date is written
+ * either as Manifest writes it or day-first, as a hand-edited file might be.
+ * Trip B is always fine. The file holds one saved suggestion, for trip A.
+ */
+describe("restoring a file, then checking it", () => {
+  const ISO = "2027-01-20";
+  const DAY_FIRST = "20/01/2027";
+
+  function file(end: string, thailand: boolean, opens: "a" | "b"): string {
+    const passport = { name: "Aanya", passportCountry: "IN", passportExpiry: "2030-01-01" };
+    const trips: Trip[] = [
+      {
+        id: "a",
+        name: "Trip A",
+        homeCountry: "IN",
+        destinationCountries: thailand ? ["JP", "TH"] : ["JP"],
+        startDate: "2027-01-10",
+        endDate: end,
+        travelers: [{ id: "p1", ...passport }],
+      },
+      {
+        id: "b",
+        name: "Trip B",
+        homeCountry: "IN",
+        destinationCountries: ["JP"],
+        startDate: "2027-03-01",
+        endDate: "2027-03-08",
+        travelers: [{ id: "p2", ...passport }],
+      },
+    ];
+    const advice = [{ ...everything().advice![0], tripId: "a" }];
+    return JSON.stringify(buildBackup({ ...emptyState(), trips, activeTripId: opens, advice }));
+  }
+
+  function restoreFile(text: string, mode: RestoreMode): void {
+    const parsed = parseBackup(text);
+    if ("error" in parsed) throw new Error(parsed.error);
+    restore(parsed, mode);
+  }
+
+  beforeEach(() => {
+    wipeEverything();
+  });
+
+  it.each([
+    { row: 1, end: ISO, thailand: false, opens: "a", mode: "merge", hadTrips: false, times: 2, trips: 2 },
+    { row: 2, end: ISO, thailand: true, opens: "b", mode: "merge", hadTrips: true, times: 2, trips: 3 },
+    { row: 3, end: DAY_FIRST, thailand: true, opens: "a", mode: "replace", hadTrips: true, times: 1, trips: 2 },
+    { row: 4, end: DAY_FIRST, thailand: false, opens: "a", mode: "replace", hadTrips: true, times: 1, trips: 2 },
+    { row: 5, end: DAY_FIRST, thailand: true, opens: "a", mode: "replace", hadTrips: false, times: 2, trips: 2 },
+    { row: 6, end: DAY_FIRST, thailand: true, opens: "b", mode: "merge", hadTrips: false, times: 1, trips: 2 },
+    { row: 7, end: ISO, thailand: true, opens: "a", mode: "replace", hadTrips: true, times: 1, trips: 2 },
+    { row: 8, end: ISO, thailand: false, opens: "a", mode: "replace", hadTrips: true, times: 1, trips: 2 },
+    { row: 9, end: ISO, thailand: false, opens: "b", mode: "replace", hadTrips: false, times: 2, trips: 2 },
+    { row: 10, end: ISO, thailand: true, opens: "b", mode: "merge", hadTrips: false, times: 1, trips: 2 },
+  ] as const)(
+    "row $row: trip A ends $end, Thailand $thailand, $mode $times time(s)",
+    ({ end, thailand, opens, mode, hadTrips, times, trips }) => {
+      if (hadTrips) {
+        const goa: Trip = {
+          id: "h",
+          name: "Goa",
+          homeCountry: "IN",
+          destinationCountries: [],
+          startDate: "2026-12-01",
+          endDate: "2026-12-05",
+          travelers: [],
+        };
+        replaceState({ ...emptyState(), trips: [goa], activeTripId: "h" });
+      }
+
+      for (let time = 0; time < times; time++) restoreFile(file(end, thailand, opens), mode);
+
+      const restored = getSnapshot();
+      expect(restored.trips).toHaveLength(trips);
+      expect(restored.activeTripId).toBe(opens);
+      expect(restored.advice).toHaveLength(1);
+
+      // The entry checks ran on trip A: the visa is found, and nothing is
+      // claimed about the passport or printed as an unreadable date.
+      const flags = runChecks(restored.trips.find((trip) => trip.id === "a")!, [], new Date("2026-12-01"));
+      expect(flags.some((flag) => flag.id === "visa:p1:JP")).toBe(true);
+      expect(flags.some((flag) => flag.id.startsWith("passport:"))).toBe(false);
+      for (const flag of flags) expect(`${flag.title} ${flag.detail}`).not.toContain("Invalid Date");
+    },
+  );
 });

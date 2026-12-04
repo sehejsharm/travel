@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatCalendarDate, roughAge } from "@/lib/datetime";
 import {
   checkForUpdate,
   OFFICIAL_SOURCES,
@@ -13,7 +14,7 @@ import { Card } from "./ui";
 const OUTCOMES: Record<UpdateOutcome["status"], string> = {
   updated: "A newer build is downloading. Reopen Manifest to pick it up.",
   current: "You already have the latest build, so this is the newest data there is.",
-  offline: "No connection — try again when you have signal.",
+  offline: "No connection. Try again when you have signal.",
   unsupported: "This browser cannot check for updates. Reload the page to fetch the latest build.",
 };
 
@@ -35,9 +36,9 @@ export function ReferenceFreshness() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-headline">Reference data</p>
         <span
-          className={`text-caption tabular ${freshness.stale ? "text-warning" : "text-ink-soft"}`}
+          className={`text-caption tabular ${freshness.stale ? "text-warning status-warning" : "text-ink-soft"}`}
         >
-          verified {freshness.verifiedOn} · {freshness.ageDays} days old
+          Checked {formatCalendarDate(freshness.verifiedOn)}, {roughAge(freshness.ageDays)}
         </span>
       </div>
 
@@ -48,7 +49,7 @@ export function ReferenceFreshness() {
       </p>
 
       {freshness.stale && (
-        <p className="mt-2 rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning">
+        <p className="mt-2 rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning status-warning">
           This data is more than 90 days old. Treat every visa and health finding as a prompt to
           confirm, not as an answer.
         </p>
@@ -78,7 +79,7 @@ export function ReferenceFreshness() {
               rel="noreferrer"
               className="press tap text-subheadline text-accent-strong underline underline-offset-2"
             >
-              {source.label} ↗
+              {source.label}
             </a>
             <span className="text-caption text-ink-soft">{source.covers}</span>
           </li>

@@ -9,7 +9,7 @@ import {
   setChecklistAssignee,
   setChecklistDone,
 } from "@/lib/store/state";
-import { RemoveButton, SecondaryButton, TextInput } from "./form";
+import { BorderlessButton, RemoveButton, SecondaryButton, TextInput } from "./form";
 import { POPUP_BUTTON_CLASSES } from "./styles";
 import { Card, Chip } from "./ui";
 
@@ -18,20 +18,20 @@ export function Checklist({
   title,
   kind,
   entries: allEntries,
+  existing = allEntries,
   travelers,
   emptyLabel,
   note,
-  compact = false,
 }: {
   tripId: string;
   title: string;
   kind: ChecklistKind;
   entries: ChecklistEntry[];
+  /** Everything a typed entry must not repeat, when some of it sits on the page as findings rather than here. */
+  existing?: ChecklistEntry[];
   travelers: Traveler[];
   emptyLabel: string;
   note?: string;
-  /** Drops the explanation, for lists whose detail is already on the page. */
-  compact?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [whose, setWhose] = useState<string>("everyone");
@@ -43,10 +43,10 @@ export function Checklist({
   // leaves the other looking undone. Blank is not an error: Add just waits.
   const typed = draft.trim();
   const twin = typed
-    ? allEntries.find((entry) => entry.label.trim().toLowerCase() === typed.toLowerCase())
+    ? existing.find((entry) => entry.label.trim().toLowerCase() === typed.toLowerCase())
     : undefined;
   const error = twin
-    ? `${twin.label} is already on this list${twin.done ? ", ticked off" : ""}`
+    ? `${twin.label} is already ${allEntries.includes(twin) ? "on this list" : "a finding below"}${twin.done ? ", ticked off" : ""}`
     : undefined;
 
   /**
@@ -70,15 +70,21 @@ export function Checklist({
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-title-3">{title}</h2>
         <span className="text-footnote text-ink-soft tabular">
-          {done}/{entries.length}
+          {done} of {entries.length}
         </span>
       </div>
 
       {note && <p className="mt-1 text-caption text-ink-soft">{note}</p>}
 
       {travelers.length > 1 && (
-        // The padding keeps each chip's 44px hit area and focus ring inside the scroller, which clips.
-        <div className="no-scrollbar -mx-1 mt-1 -mb-2 flex gap-2 overflow-x-auto px-1 py-2">
+        // One choice of several, so a radio group, the way Segmented is built. It wraps rather
+        // than scrolls, so no name is cut off; the 12px between rows keeps each chip's 44px hit
+        // area clear of the next row's.
+        <div
+          role="radiogroup"
+          aria-label={`Show ${title.toLowerCase()} for`}
+          className="mt-3 flex flex-wrap gap-x-2 gap-y-3"
+        >
           {[
             { value: "everyone", label: "Everyone" },
             ...travelers.map((traveler) => ({ value: traveler.id, label: traveler.name })),
@@ -87,9 +93,10 @@ export function Checklist({
             <button
               key={option.value}
               type="button"
+              role="radio"
               onClick={() => setWhose(option.value)}
-              aria-pressed={whose === option.value}
-              className={`press tap flex min-h-8 shrink-0 items-center rounded-badge border px-3 text-footnote ${
+              aria-checked={whose === option.value}
+              className={`press tap flex min-h-8 items-center rounded-badge border px-3 text-footnote ${
                 whose === option.value
                   ? "border-accent bg-accent-soft text-accent-strong"
                   : "border-line bg-surface text-ink-soft"
@@ -107,7 +114,7 @@ export function Checklist({
           every frame, and this one moves on every tick of a checkbox.
         */}
         <div
-          className="h-full origin-left rounded-full bg-teal transition-transform duration-300 ease-[var(--ease-spring)]"
+          className="h-full origin-left rounded-full bg-ok transition-transform duration-300 ease-[var(--ease-spring)]"
           style={{ transform: `scaleX(${progress / 100})`, width: "100%" }}
         />
       </div>
@@ -128,18 +135,18 @@ export function Checklist({
 
               <div className="min-w-0 flex-1">
                 <p
-                  className={`text-subheadline transition-colors duration-300 ease-[var(--ease-spring)] ${
+                  className={`text-body transition-colors duration-300 ease-[var(--ease-spring)] ${
                     entry.done ? "text-ink-soft line-through" : ""
                   }`}
                 >
                   {entry.label}
                 </p>
-                {entry.detail && !entry.done && !compact && (
+                {entry.detail && !entry.done && (
                   <p className="mt-1 text-footnote text-ink-soft">{entry.detail}</p>
                 )}
 
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  {entry.generatedFrom && !compact && (
+                  {entry.generatedFrom && (
                     <Chip>{entry.generatedFrom.charAt(0).toUpperCase() + entry.generatedFrom.slice(1)}</Chip>
                   )}
                   {/*
@@ -148,22 +155,8 @@ export function Checklist({
                     a dropdown per line.
                   */}
                   {travelers.length > 1 && !entry.done && (
-                    // A pop-up button inside the row, not a full form field.
-                    <select
-                      value={entry.assigneeId ?? ""}
-                      onChange={(event) =>
-                        setChecklistAssignee(entry.id, event.target.value || undefined)
-                      }
-                      aria-label={`Whose job: ${entry.label}`}
-                      className={`-ml-2 ${POPUP_BUTTON_CLASSES}`}
-                    >
-                      <option value="">Whose job?</option>
-                      {travelers.map((traveler) => (
-                        <option key={traveler.id} value={traveler.id}>
-                          {traveler.name}
-                        </option>
-                      ))}
-                    </select>
+                    // Filtered by person, the list is about whose job each task is, so the picker is out at once.
+                    <WhoseJob entry={entry} travelers={travelers} open={whose !== "everyone"} />
                   )}
                   {entry.done && entry.assigneeId && (
                     <span className="text-caption text-ink-soft">
@@ -212,7 +205,7 @@ export function Checklist({
           </SecondaryButton>
         </div>
         {error && (
-          <p id={errorId} className="text-caption text-critical">
+          <p id={errorId} className="text-caption text-critical status-critical">
             {error}
           </p>
         )}
@@ -222,11 +215,62 @@ export function Checklist({
 }
 
 /**
- * The most-tapped control in the app, so it gets the most care: the box fills
- * with a slight overshoot and the tick draws itself. A real input sits
- * underneath, so keyboard, screen readers and form semantics are untouched.
+ * Whose job a task is. Until someone asks, or the task already has a person,
+ * it is a small Assign button: a picker under every open task outweighed the
+ * tasks themselves.
  */
-function Checkbox({
+export function WhoseJob({
+  entry,
+  travelers,
+  open = false,
+}: {
+  entry: ChecklistEntry;
+  travelers: Traveler[];
+  /** Shows the picker without the Assign step. */
+  open?: boolean;
+}) {
+  const [asked, setAsked] = useState(false);
+
+  if (!open && !asked && !entry.assigneeId) {
+    return (
+      <BorderlessButton
+        type="button"
+        onClick={() => setAsked(true)}
+        aria-label={`Assign: ${entry.label}`}
+        // Leading its row, it lines its text up with the task's; after another control, it pulls in less, so the hit areas do not overlap.
+        className="-ml-2 first:-ml-3"
+      >
+        Assign
+      </BorderlessButton>
+    );
+  }
+
+  return (
+    // A pop-up button inside the row, not a full form field.
+    <select
+      value={entry.assigneeId ?? ""}
+      onChange={(event) => setChecklistAssignee(entry.id, event.target.value || undefined)}
+      aria-label={`Whose job: ${entry.label}`}
+      // Focus follows the tap onto the picker that took the button's place, so a keyboard user is not dropped.
+      autoFocus={asked}
+      className={`-ml-2 ${POPUP_BUTTON_CLASSES}`}
+    >
+      <option value="">Whose job?</option>
+      {travelers.map((traveler) => (
+        <option key={traveler.id} value={traveler.id}>
+          {traveler.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * The most-tapped control in the app, so it gets the most care: the box fills
+ * and the tick fades in, with no overshoot. A real input sits underneath, so
+ * keyboard, screen readers and form semantics are untouched.
+ */
+export function Checkbox({
   checked,
   label,
   onChange,
@@ -250,8 +294,8 @@ function Checkbox({
         aria-hidden="true"
         className={`flex h-5 w-5 items-center justify-center rounded-badge border transition-[background-color,border-color] duration-300 ease-[var(--ease-spring)] peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-1 ${
           checked
-            ? "scale-100 border-teal bg-teal"
-            : "border-line-strong bg-surface peer-hover:border-teal"
+            ? "scale-100 border-ok bg-ok"
+            : "border-field-edge bg-surface peer-hover:border-ok"
         }`}
       >
         <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
