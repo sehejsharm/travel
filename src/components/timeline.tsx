@@ -255,7 +255,7 @@ function Hop({ from, to, flags }: { from: TripItem; to?: TripItem; flags: Flag[]
     const short = flags.some((flag) => flag.id === `layover:${from.id}:${to.id}`);
     return (
       <div className={HOP_CLASSES}>
-        <span className={`text-caption tabular ${short ? "text-warning status-warning" : "text-ink-soft"}`}>
+        <span className={`text-caption tabular ${short ? "text-critical status-critical" : "text-ink-soft"}`}>
           {formatMinutes(minutesBetween(from.endsAt, to.startsAt!))} at {start.airport}
         </span>
       </div>

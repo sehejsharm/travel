@@ -645,6 +645,7 @@ describe("logistics", () => {
 
     expect(flags[0].category).toBe("compliance");
     expect(flags[0].verifyWith).toMatch(/travel clinic/);
+    expect(flags[0].detail).toMatch(/ Checked 1 Aug 2026\.$/);
   });
 });
 

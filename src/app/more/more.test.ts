@@ -230,7 +230,10 @@ describe("More's Share the plan", () => {
       says: /Share the plan<\/span><span[^>]*>([^<]*)</.exec(html)?.[1],
       // The lengths are grouped in the reader's own locale: "9,470" in English.
       long: /<p class="status-warning [^"]*">This link is \S+ characters/.test(html),
-      tooBig: /<p class="status-warning [^"]*">The whole trip comes to 9\D?470 characters/.test(html),
+      // Never pointing at the backup file, which holds passport details.
+      tooBig:
+        /<p class="status-warning [^"]*">The whole trip comes to 9\D?470 characters/.test(html) &&
+        !html.includes("Export a backup"),
       ideas: html.includes("Unscheduled ideas were left out"),
     };
   }

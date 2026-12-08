@@ -35,7 +35,15 @@ const CATEGORIES: { value: ItemCategory; label: string }[] = [
   { value: "booking", label: "Booking" },
 ];
 
-const BOOKING_KINDS: BookingKind[] = ["flight", "lodging", "rail", "car", "tour", "other"];
+// Named as Fill in by hand names them (src/lib/manual-entry.ts).
+const BOOKING_KINDS: { value: BookingKind; label: string }[] = [
+  { value: "flight", label: "Flight" },
+  { value: "lodging", label: "Lodging" },
+  { value: "rail", label: "Train" },
+  { value: "car", label: "Car" },
+  { value: "tour", label: "Tour" },
+  { value: "other", label: "Other" },
+];
 
 // The price fields' ids, so a refused Save can put the cursor in the one to fix.
 const COST_ID = "item-editor";
@@ -216,9 +224,9 @@ function ItemEditorForm({
               onChange={(event) => set("bookingKind", event.target.value as BookingKind | "")}
             >
               <option value="">Not set</option>
-              {BOOKING_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kind}
+              {BOOKING_KINDS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </Select>

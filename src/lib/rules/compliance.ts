@@ -96,7 +96,9 @@ export function entryRequirements(
           severity: "warning",
           category: "compliance",
           title: `Entry rules for ${countryName} are not in the dataset`,
-          detail: `No bundled rule for a ${traveler.passportCountry} passport entering ${countryName}. Check this one manually.`,
+          detail: `No bundled rule for a passport from ${
+            getCountry(traveler.passportCountry)?.name ?? traveler.passportCountry
+          } entering ${countryName}. Check this one manually.`,
           itemIds: [],
           verifyWith: VERIFY_NOTE,
         });
@@ -225,7 +227,7 @@ export function healthAdvisories(ctx: RuleContext): Flag[] {
         title: `Health prep for ${countryName}`,
         detail: `${advisory.recommended.join(", ")}.${
           advisory.notes.length > 0 ? ` ${advisory.notes.join(" ")}` : ""
-        } Reference data last checked ${advisory.lastVerified}.`,
+        } Checked ${formatCalendarDate(advisory.lastVerified)}.`,
         itemIds: [],
         verifyWith: "a travel clinic, at least six weeks before you fly",
       },
@@ -360,7 +362,9 @@ export function visaAssistance(
           severity: "info",
           category: "compliance",
           title: `${traveler.name} has no visa to arrange for this trip`,
-          detail: `Nothing to apply for on a ${traveler.passportCountry} passport for these destinations. Still worth reconfirming close to travel: rules move.`,
+          detail: `Nothing to apply for on a passport from ${
+            getCountry(traveler.passportCountry)?.name ?? traveler.passportCountry
+          } for these destinations. Still worth reconfirming close to travel: rules move.`,
           itemIds: [],
           verifyWith: VERIFY_NOTE,
         },
@@ -373,9 +377,9 @@ export function visaAssistance(
         severity: "warning",
         category: "compliance",
         title: `Walk ${traveler.name} through the visa paperwork`,
-        detail: `${steps.join(" ")} Reference data last checked ${
-          provider.lookup(traveler.passportCountry, destinations[0]).lastVerified
-        }.`,
+        detail: `${steps.join(" ")} Checked ${formatCalendarDate(
+          provider.lookup(traveler.passportCountry, destinations[0]).lastVerified,
+        )}.`,
         itemIds: [],
         verifyWith: VERIFY_NOTE,
       },

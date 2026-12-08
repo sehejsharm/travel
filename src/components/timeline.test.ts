@@ -275,11 +275,12 @@ describe("the hop between two stops", () => {
     expect(html).not.toContain("Directions");
   });
 
-  it("shows a connection the layover check calls short in the warning tone", () => {
+  it("shows a connection the layover check calls short in red, as the check's own finding is", () => {
     const html = show([inbound, onward], trip, [flag("layover:in:out", "critical", ["in", "out"])]);
 
-    // With the warning's triangle, so it does not rest on amber alone.
-    expect(html).toMatch(/text-warning status-warning[^>]*>45 min at BKK</);
+    // With the critical shape, so it does not rest on red alone.
+    expect(html).toMatch(/text-critical status-critical[^>]*>45 min at BKK</);
+    expect(html).not.toMatch(/status-warning[^>]*>45 min at BKK</);
   });
 
   it("starts after a flight at the airport it lands at", () => {

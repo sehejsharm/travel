@@ -26,14 +26,14 @@ const hotel = item({ id: "h1", category: "booking", bookingKind: "lodging" });
 const museum = item({ id: "m1", category: "activity" });
 
 describe("the one thing to do about a finding", () => {
-  it("sends the trip's own dates, insurance, passports and budget to the trip screen", () => {
+  it("sends the trip's own dates and budget to the trip screen, and insurance and passports to its travellers", () => {
     expect(findingAction(flag({ id: "lodging-coverage", itemIds: ["h1"] }), [hotel])).toEqual({
       label: "Change dates",
       href: "/trip",
     });
-    expect(findingAction(flag({ id: "insurance:a:gap" }))).toEqual({ label: "Add insurance dates", href: "/trip" });
+    expect(findingAction(flag({ id: "insurance:a:gap" }))).toEqual({ label: "Add insurance dates", href: "/trip#travellers" });
     for (const id of ["passport:a:Japan", "passport-expiry-missing:a", "passport-country-missing:a:JP", "visa-help-passport:a"]) {
-      expect(findingAction(flag({ id }))).toEqual({ label: "Update passport", href: "/trip" });
+      expect(findingAction(flag({ id }))).toEqual({ label: "Update passport", href: "/trip#travellers" });
     }
     expect(findingAction(flag({ id: "budget:over" }))).toEqual({ label: "Change budget", href: "/trip" });
   });

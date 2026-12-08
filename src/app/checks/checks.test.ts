@@ -13,10 +13,11 @@ import type { TripView } from "@/lib/store/use-store";
  * a checklist's typed entry and person filter, its two string states, start
  * where a test seeds them.
  */
-const view: { current?: TripView } = {};
+// `opening` is what the screen saw as it first drew, when a test needs the store to change after that.
+const view: { current?: TripView; opening?: TripView[] } = {};
 vi.mock("@/lib/store/use-store", async (original) => ({
   ...(await original<typeof import("@/lib/store/use-store")>()),
-  useTripView: () => view.current!,
+  useTripView: () => view.opening?.shift() ?? view.current!,
 }));
 
 const address = { search: "" };
@@ -69,10 +70,14 @@ const checklist = [
   entry({ id: "p2", kind: "packing", label: "Phone charger", generatedFrom: "every trip" }),
 ];
 
+function viewOf(entries: ChecklistEntry[]): TripView {
+  const state = { trips: [trip], activeTripId: trip.id, items: [], checklist: entries, advice: [] } as unknown as AppState;
+  return { state, trip, items: [], checklist: entries, flags, hydrated: true, empty: false };
+}
+
 function show(search = "", entries: ChecklistEntry[] = checklist): string {
   address.search = search;
-  const state = { trips: [trip], activeTripId: trip.id, items: [], checklist: entries, advice: [] } as unknown as AppState;
-  view.current = { state, trip, items: [], checklist: entries, flags, hydrated: true, empty: false };
+  view.current = viewOf(entries);
   return renderToStaticMarkup(createElement(Checks));
 }
 
@@ -97,6 +102,7 @@ function panel(html: string, title: string): string {
 afterEach(() => {
   seed.draft = "";
   seed.whose = "everyone";
+  view.opening = undefined;
 });
 
 describe("the Checks screen", () => {
@@ -128,6 +134,21 @@ describe("the Checks screen", () => {
 
     // The ticked visa task settles its finding, which then reads as done.
     expect(card(show(), "Needs a visa")).toContain("bg-ok-soft text-ok");
+  });
+
+  it("keeps a finding ticked while the screen is open where it was, so the next tap lands where it aims", () => {
+    const critical = (html: string) =>
+      ["Needs a visa", "Two hotels on one night"].sort((a, b) => html.indexOf(`${a}</h4>`) - html.indexOf(`${b}</h4>`));
+    const unticked = checklist.map((each) => ({ ...each, done: false }));
+
+    // Handled when the screen opened: it sits below the open critical finding.
+    expect(critical(show())).toEqual(["Two hotels on one night", "Needs a visa"]);
+
+    // Ticked after the screen opened: it reads as done, but stays first until the screen opens again.
+    view.opening = [viewOf(unticked)];
+    const html = show();
+    expect(critical(html)).toEqual(["Needs a visa", "Two hotels on one night"]);
+    expect(row(html, "Needs a visa")).toMatch(/>Done<\/span>/);
   });
 
   it("shows a handled finding at full strength, as Done with its title struck through", () => {

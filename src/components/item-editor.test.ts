@@ -112,6 +112,21 @@ describe("the item sheet", () => {
   });
 });
 
+describe("the item sheet's booking type", () => {
+  it("names each type in words, as Fill in by hand does", () => {
+    slots.length = 0;
+    slot = 0;
+    const html = renderToStaticMarkup(
+      createElement(ItemEditor, { item: { ...item, category: "booking", bookingKind: "rail" }, trip, onClose: () => undefined }),
+    );
+    const options = [...html.matchAll(/<option value="(\w+)"[^>]*>([^<]*)<\/option>/g)]
+      .filter((match) => ["flight", "lodging", "rail", "car", "tour", "other"].includes(match[1]))
+      .map((match) => match[2]);
+
+    expect(options).toEqual(["Flight", "Lodging", "Train", "Car", "Tour", "Other"]);
+  });
+});
+
 describe("the item sheet's price", () => {
   const focus = vi.fn();
   const getElementById = vi.fn((id: string) => ({ id, focus }));
