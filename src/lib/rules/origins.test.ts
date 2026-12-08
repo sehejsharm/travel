@@ -187,6 +187,22 @@ describe("origin is not nationality", () => {
   });
 });
 
+describe("the checks' own words", () => {
+  it("name the passport's country and say the date in words, as the visa finding does", () => {
+    const unknown = entryRequirements(ctx(trip({ travelers: [traveler({ passportCountry: "FR" })] })));
+    expect(unknown.find((flag) => flag.id === "visa:tr1:JP")!.detail).toBe(
+      "No bundled rule for a passport from France entering Japan. Check this one manually.",
+    );
+
+    const clear = visaAssistance(ctx(trip({ destinationCountries: ["TH"], travelers: [traveler({ needsVisaHelp: true })] })));
+    expect(clear[0].detail).toMatch(/^Nothing to apply for on a passport from India for these destinations\./);
+
+    const steps = visaAssistance(ctx(trip({ travelers: [traveler({ needsVisaHelp: true })] })));
+    expect(steps[0].detail).toMatch(/ Checked 1 Aug 2026\.$/);
+    expect(steps[0].detail).not.toContain("Reference data");
+  });
+});
+
 describe("asking for help with the visa", () => {
   it("says nothing unless someone asked", () => {
     expect(visaAssistance(ctx(trip()))).toEqual([]);

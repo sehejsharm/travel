@@ -45,6 +45,12 @@ function ChecksScreenInner() {
   // place: replaying the cascade on every tap would be motion performing.
   const [filtered, setFiltered] = useState(false);
   const [editing, setEditing] = useState<TripItem | null>(null);
+  // What was already handled when the screen opened, for this trip. Findings
+  // sort by it, so a ticked row stays under the finger until you come back.
+  const [opened, setOpened] = useState<{ tripId: string; settled: Set<string> }>();
+  if (hydrated && trip && opened?.tripId !== trip.id) {
+    setOpened({ tripId: trip.id, settled: settledFlagIds(checklist) });
+  }
 
   // Written to the address as well, so a reload or a bookmark keeps it.
   const choose = (value: FlagSeverity | "all") => {
@@ -72,14 +78,14 @@ function ChecksScreenInner() {
   const progress = readiness(flags, checklist);
   const isSettled = (flagId: string, title: string) => settled.has(flagId) || settled.has(title);
 
-  // Handled checks drop to the bottom rather than vanishing, so ticking a box
-  // reads as progress instead of as something going missing.
+  // Handled checks sit at the bottom rather than vanishing, so a tick reads as
+  // progress instead of as something going missing. They move there next time
+  // the screen opens, not under the finger.
+  const handledAtOpen = opened?.settled ?? settled;
+  const sunk = (flag: Flag) => Number(handledAtOpen.has(flag.id) || handledAtOpen.has(flag.title));
   const visible = (filter === "all" ? flags : flags.filter((flag) => flag.severity === filter))
     .slice()
-    .sort(
-      (a, b) =>
-        Number(isSettled(a.id, a.title)) - Number(isSettled(b.id, b.title)),
-    );
+    .sort((a, b) => sunk(a) - sunk(b));
   // One group per severity, under its name: the heading and the position say
   // how urgent a finding is, so its chip is free to say what kind it is.
   const groups = SEVERITIES.map((severity) =>

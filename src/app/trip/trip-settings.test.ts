@@ -104,6 +104,21 @@ describe("the Trip settings header", () => {
     expect(header).toContain("Wed 14 Oct – Thu 22 Oct");
   });
 
+  it("says a trip with no dates yet has none, rather than its placeholder window", () => {
+    Object.assign(lisbon, { datesTbd: true });
+    try {
+      const header = show().match(/<header[\s\S]*?<\/header>/)![0];
+      expect(header).toContain("No dates yet");
+      expect(header).not.toContain("14 Oct");
+    } finally {
+      delete lisbon.datesTbd;
+    }
+  });
+
+  it("marks the travellers, so a passport or insurance finding on Checks can open them", () => {
+    expect(show()).toContain('<section id="travellers"');
+  });
+
   it("has a way back to the trip", () => {
     const header = show().match(/<header[\s\S]*?<\/header>/)![0];
 

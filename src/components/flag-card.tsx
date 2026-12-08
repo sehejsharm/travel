@@ -38,13 +38,13 @@ type FindingAction = { label: string; href: string } | { label: string; itemId: 
  */
 export function findingAction(flag: Flag, items: TripItem[] = []): FindingAction | undefined {
   if (flag.id === "lodging-coverage") return { label: "Change dates", href: "/trip" };
-  if (flag.id.startsWith("insurance:")) return { label: "Add insurance dates", href: "/trip" };
+  if (flag.id.startsWith("insurance:")) return { label: "Add insurance dates", href: "/trip#travellers" };
   if (
     ["passport:", "passport-expiry-missing:", "passport-country-missing:", "visa-help-passport:"].some(
       (prefix) => flag.id.startsWith(prefix),
     )
   ) {
-    return { label: "Update passport", href: "/trip" };
+    return { label: "Update passport", href: "/trip#travellers" };
   }
   if (flag.id.startsWith("budget:")) return { label: "Change budget", href: "/trip" };
 

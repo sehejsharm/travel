@@ -35,7 +35,7 @@ export default function TripSettings() {
         back={{ label: "Trip", href: "/" }}
         eyebrow={trip.name}
         title="Trip settings"
-        meta={`${formatDay(trip.startDate)} – ${formatDay(trip.endDate)}`}
+        meta={trip.datesTbd ? "No dates yet" : `${formatDay(trip.startDate)} – ${formatDay(trip.endDate)}`}
       />
 
       {state.trips.length > 1 && (
@@ -82,7 +82,7 @@ export default function TripSettings() {
         />
       </section>
 
-      <section>
+      <section id="travellers" className="scroll-mt-20">
         <SectionTitle
           trailing={
             // Full 44px button; the negative margins keep the title row its own height.

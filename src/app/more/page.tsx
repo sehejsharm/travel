@@ -132,8 +132,8 @@ export default function MoreScreen() {
               {shareLink.size === "too-big" ? (
                 <>
                   The whole trip comes to {shareLink.length.toLocaleString()} characters, which is
-                  past what a link survives being pasted into. Export a backup from This device and
-                  send the file instead, or schedule fewer items onto days and share again.
+                  past what a link survives being pasted into. Schedule fewer items onto days and
+                  share again.
                 </>
               ) : (
                 <>
