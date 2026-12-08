@@ -79,8 +79,7 @@ function ChecksScreenInner() {
   const isSettled = (flagId: string, title: string) => settled.has(flagId) || settled.has(title);
 
   // Handled checks sit at the bottom rather than vanishing, so a tick reads as
-  // progress instead of as something going missing. They move there next time
-  // the screen opens, not under the finger.
+  // progress instead of as something going missing.
   const handledAtOpen = opened?.settled ?? settled;
   const sunk = (flag: Flag) => Number(handledAtOpen.has(flag.id) || handledAtOpen.has(flag.title));
   const visible = (filter === "all" ? flags : flags.filter((flag) => flag.severity === filter))

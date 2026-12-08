@@ -116,7 +116,8 @@ describe("the Trip settings header", () => {
   });
 
   it("marks the travellers, so a passport or insurance finding on Checks can open them", () => {
-    expect(show()).toContain('<section id="travellers"');
+    // Clear of the sticky header, which grows by the notch in the installed app.
+    expect(show()).toContain('<section id="travellers" class="scroll-mt-[calc(5rem+env(safe-area-inset-top,0px))]"');
   });
 
   it("has a way back to the trip", () => {

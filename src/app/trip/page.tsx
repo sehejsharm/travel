@@ -82,7 +82,7 @@ export default function TripSettings() {
         />
       </section>
 
-      <section id="travellers" className="scroll-mt-20">
+      <section id="travellers" className="scroll-mt-[calc(5rem+env(safe-area-inset-top,0px))]">
         <SectionTitle
           trailing={
             // Full 44px button; the negative margins keep the title row its own height.
