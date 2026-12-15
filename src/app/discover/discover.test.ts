@@ -177,7 +177,7 @@ describe("Discover's header", () => {
   it("draws a failed search's message with the critical shape, not colour alone", () => {
     // Only a failed search shows it, which a static render cannot reach.
     const source = readFileSync(fileURLToPath(new URL("./page.tsx", import.meta.url)), "utf8");
-    expect(source).toMatch(/className="[^"]*\bstatus-critical\b[^"]*">\{error\.message\}<\/div>/);
+    expect(source).toMatch(/className="[^"]*\bstatus-critical\b[^"]*">\{notice\.text\}<\/div>/);
   });
 });
 
@@ -361,6 +361,42 @@ describe("Discover's map and its links to Tripadvisor", () => {
     expect(html).toContain('href="https://www.tripadvisor.com/Search?q=Past%C3%A9is%20de%20Bel%C3%A9m%2C%20Lisbon"');
     expect(html).toContain('href="https://www.tripadvisor.com/Search?q=Time%20Out%20Market%2C%20Lisbon"');
     expect(html).toContain('aria-label="Reviews of Time Out Market on Tripadvisor"');
+  });
+});
+
+describe("Discover's suggestions already on the trip", () => {
+  beforeEach(() => {
+    view.current = undefined;
+  });
+
+  it("shows a suggestion filed on an earlier visit as filed, so it cannot go in twice", () => {
+    const result: AdviceResult = {
+      destination: "Tokyo",
+      sections: [
+        {
+          interestId: "food",
+          suggestions: [{ id: "s1", interestId: "food", name: "Senso-ji", why: "The old temple.", place: { name: "Senso-ji", city: "Tokyo" }, tier: "web" }],
+        },
+      ],
+      tiersUsed: ["web"],
+      generatedAt: "2026-06-01T00:00:00Z",
+    };
+    // As the card files it: its name for the title, in its city, which makes Tokyo the place to look.
+    const filed: TripItem = {
+      id: "i1",
+      tripId: "t1",
+      title: "Senso-ji",
+      category: "activity",
+      source: "manual",
+      place: { name: "Senso-ji", city: "Tokyo" },
+      confidence: 0.7,
+      extractionMethod: "llm",
+      createdAt: "2026-06-01T00:00:00Z",
+    };
+    const html = show(trip({ destinationCountries: ["JP"], interests: ["food"] }), [{ tripId: "t1", key: adviceKey("Tokyo", ["food"]), result }], [filed]);
+
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Filed ✓<\/button>/);
+    expect(html).not.toContain("Add to trip");
   });
 });
 

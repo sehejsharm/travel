@@ -37,7 +37,7 @@ const OFFLINE =
   "You’re offline. Reading needs a connection. Your text is kept here, so tap Extract again when you’re back online, or use Fill in by hand now.";
 const OFFLINE_SCREENSHOT =
   "You’re offline. Reading needs a connection. Your screenshot is kept here, so tap Read the screenshot again when you’re back online, or use Fill in by hand now.";
-const NO_ANSWER = "Our server didn’t answer. Try again in a minute.";
+export const NO_ANSWER = "Our server didn’t answer. Try again in a minute.";
 
 export async function requestExtraction(body: {
   text?: string;
