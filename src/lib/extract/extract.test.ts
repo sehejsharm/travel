@@ -14,6 +14,20 @@ describe("patterns", () => {
     expect(findMoney("charged USD 249.50")).toEqual({ amount: 249.5, currency: "USD" });
   });
 
+  it("does not read the S$ in US$, or the A$ in CA$, as another country's dollar", () => {
+    expect(findMoney("Total: US$20")).toEqual({ amount: 20, currency: "USD" });
+    expect(findMoney("Total: CA$20")).toEqual({ amount: 20, currency: "USD" });
+  });
+
+  it("reads a sign written after its number as that number's, not the next one's", () => {
+    expect(findMoney("Total: 50.000₫ 2 nights")).toEqual({ amount: 50000, currency: "VND" });
+  });
+
+  it("does not read a sign that runs into a word, so 3000 Rpm is not rupiah", () => {
+    expect(findMoney("Engine at 3000 Rpm")).toBeUndefined();
+    expect(findMoney("Total Rp 50.000")).toEqual({ amount: 50000, currency: "IDR" });
+  });
+
   it("does not invent a price when there is none", () => {
     expect(findMoney("free walking tour, meet at 9")).toBeUndefined();
   });

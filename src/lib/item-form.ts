@@ -1,4 +1,4 @@
-import { readAmount } from "./amount";
+import { CURRENCY_CODE, CURRENCY_SIGN, readMoney } from "./amount";
 import type { Money, PlaceRef } from "./domain/types";
 import { offsetOf } from "./datetime";
 import { offsetSuffix } from "./extract/patterns";
@@ -12,7 +12,6 @@ import {
 } from "./reference/airports";
 import { CITIES } from "./reference/cities";
 import { getCountry } from "./reference/countries";
-import { CURRENCY_SYMBOLS } from "./reference/fx";
 import { groundPlace } from "./reference/places";
 import { fold, hasWords } from "./reference/text";
 
@@ -57,31 +56,17 @@ export interface CostReading {
   problem?: "amount" | "currency";
 }
 
-const DOLLARS = ["USD", "SGD", "AUD"];
-// Yen, rupiah and dong have no cents (formatMoney shows none), so a dot before
-// three digits groups thousands: "Rp50.000" is fifty thousand, not fifty.
-const NO_CENTS = ["JPY", "IDR", "VND"];
-const DOT_THOUSANDS = /^-?\d{1,3}(\.\d{3})+$/;
-
 // A currency code or a symbol, in any case. "S$" and "A$" are read whole, never as a bare "$".
-const MARK = `${Object.keys(CURRENCY_SYMBOLS).join("|")}|S\\$|A\\$|Rp|[₹$¥€£฿₫]`;
+const MARK = `${CURRENCY_CODE}|${CURRENCY_SIGN}`;
 const MARK_BEFORE = new RegExp(`^(${MARK})(.*)$`, "i");
 const MARK_AFTER = new RegExp(`^(.+?)(${MARK})$`, "i");
 
-/** A bare "$" is whichever dollar was picked; any other mark names its currency, in any case. */
-function currencyOf(mark: string, picked: string): string | undefined {
-  if (mark === "$") return DOLLARS.includes(picked) ? picked : "USD";
-  const upper = mark.toUpperCase();
-  if (upper in CURRENCY_SYMBOLS) return upper;
-  return Object.keys(CURRENCY_SYMBOLS).find((code) => CURRENCY_SYMBOLS[code].toUpperCase() === upper);
-}
-
 /** The number typed, apart from a currency symbol or code written before or after it. */
-function splitCurrency(text: string, picked: string): { number: string; written?: string } {
+function splitCurrency(text: string): { number: string; mark?: string } {
   const before = text.match(MARK_BEFORE);
-  if (before) return { number: before[2], written: currencyOf(before[1], picked) };
+  if (before) return { number: before[2], mark: before[1] };
   const after = text.match(MARK_AFTER);
-  if (after) return { number: after[1], written: currencyOf(after[2], picked) };
+  if (after) return { number: after[1], mark: after[2] };
   return { number: text };
 }
 
@@ -94,14 +79,13 @@ export function readCost(amountText: string, currency: string): CostReading {
   const text = amountText.replace(/\s/g, "");
   if (!text) return {};
 
-  const { number, written } = splitCurrency(text, currency);
+  const { number, mark } = splitCurrency(text);
   // A symbol or code on its own is a price still being typed.
   if (!number) return {};
   // A currency typed with the number is the one meant, over the one picked.
-  const chosen = written ?? currency;
-  const plain = NO_CENTS.includes(chosen) && DOT_THOUSANDS.test(number) ? number.replace(/\./g, "") : number;
+  const { amount: read, currency: chosen } = readMoney(number, mark, currency);
   // "+ 0" turns a typed "-0" into plain 0.
-  const amount = readAmount(plain) + 0;
+  const amount = read + 0;
   if (!Number.isFinite(amount)) return { problem: "amount" };
   if (!chosen) return { amount, problem: "currency" };
 
