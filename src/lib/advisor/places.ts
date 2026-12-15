@@ -58,9 +58,10 @@ export async function searchPlaces(
       },
       body: JSON.stringify({ textQuery: query, maxResultCount: limit }),
     });
+    console.info(`paid-call route=advise step=places status=${response.status}`);
 
     if (!response.ok) {
-      console.warn(`Places search failed (${response.status}).`);
+      console.warn(`paid-alert Places search failed (${response.status}).`);
       return [];
     }
 
@@ -87,7 +88,7 @@ export async function searchPlaces(
       ];
     });
   } catch (error) {
-    if ((error as Error).name !== "AbortError") console.warn("Places search failed:", error);
+    if ((error as Error).name !== "AbortError") console.warn("paid-alert Places search failed:", error);
     return [];
   } finally {
     clearTimeout(timeout);

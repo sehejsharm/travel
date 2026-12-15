@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { logAnthropicFailure, logPaidCall } from "../anthropic-log";
 import type { Candidate } from "./types";
 
 /**
@@ -68,7 +69,7 @@ export async function writeAdvice(
   try {
     const response = await client.messages.parse({
       model: MODEL,
-      max_tokens: 16000,
+      max_tokens: 6000,
       system: SYSTEM,
       output_config: { effort: "low", format: zodOutputFormat(Written) },
       messages: [
@@ -81,15 +82,12 @@ ${material}`,
         },
       ],
     });
+    logPaidCall("advise", "write", response);
 
     if (response.stop_reason === "refusal") return null;
     return response.parsed_output ?? null;
   } catch (error) {
-    if (error instanceof Anthropic.APIError) {
-      console.warn(`Advice write failed (${error.status}): ${error.message}`);
-    } else {
-      console.warn("Advice write failed:", error);
-    }
+    logAnthropicFailure("Advice write", error);
     return null;
   }
 }
