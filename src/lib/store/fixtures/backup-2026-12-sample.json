@@ -1,0 +1,735 @@
+{
+  "format": "manifest.backup",
+  "version": 1,
+  "exportedAt": "2026-12-15T14:50:40.974Z",
+  "state": {
+    "trips": [
+      {
+        "id": "trip-japan-autumn",
+        "name": "Japan, autumn",
+        "homeCountry": "IN",
+        "destinationCountries": [
+          "JP"
+        ],
+        "startDate": "2026-10-14",
+        "endDate": "2026-10-22",
+        "budgetTarget": {
+          "amount": 150000,
+          "currency": "INR"
+        },
+        "travelers": [
+          {
+            "id": "traveler-sehej",
+            "name": "Sehej Sharma",
+            "passportCountry": "IN",
+            "passportExpiry": "2026-10-18",
+            "insuranceFrom": "2026-10-14",
+            "insuranceTo": "2026-10-20"
+          },
+          {
+            "id": "traveler-aanya",
+            "name": "Aanya Rao",
+            "passportCountry": "IN",
+            "passportExpiry": "2029-03-11"
+          }
+        ]
+      }
+    ],
+    "activeTripId": "trip-japan-autumn",
+    "items": [
+      {
+        "id": "item-flight-out",
+        "title": "AI142 DEL → HND",
+        "category": "booking",
+        "bookingKind": "flight",
+        "source": "gmail",
+        "sourceRef": "Air India booking confirmation",
+        "place": {
+          "name": "Indira Gandhi International",
+          "city": "Delhi",
+          "countryCode": "IN",
+          "point": {
+            "lat": 28.5562,
+            "lng": 77.1
+          },
+          "airport": "DEL"
+        },
+        "arrivalPlace": {
+          "name": "Tokyo Haneda",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.5494,
+            "lng": 139.7798
+          },
+          "airport": "HND"
+        },
+        "startsAt": "2026-10-14T19:55:00+05:30",
+        "endsAt": "2026-10-15T07:25:00+09:00",
+        "cost": {
+          "amount": 52400,
+          "currency": "INR"
+        },
+        "costStatus": "actual",
+        "confirmationCode": "X4RT9K",
+        "travelerName": "Sehej Sharma",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-hotel",
+        "title": "Shinjuku Granbell Hotel",
+        "category": "booking",
+        "bookingKind": "lodging",
+        "source": "gmail",
+        "sourceRef": "Booking confirmation",
+        "place": {
+          "name": "Shinjuku Granbell Hotel",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.6938,
+            "lng": 139.7036
+          }
+        },
+        "startsAt": "2026-10-15T15:00:00+09:00",
+        "endsAt": "2026-10-22T11:00:00+09:00",
+        "cost": {
+          "amount": 168000,
+          "currency": "JPY"
+        },
+        "costStatus": "actual",
+        "confirmationCode": "BK88213",
+        "travelerName": "S Sharma",
+        "refundableUntil": "2026-09-14T23:59:00+09:00",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-teamlab",
+        "title": "teamLab Borderless",
+        "category": "activity",
+        "source": "reel",
+        "sourceRef": "instagram.com/reel/azabudai-lights",
+        "place": {
+          "name": "teamLab Borderless",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.6605,
+            "lng": 139.7396
+          }
+        },
+        "startsAt": "2026-10-16T13:00:00+09:00",
+        "endsAt": "2026-10-16T14:30:00+09:00",
+        "cost": {
+          "amount": 3800,
+          "currency": "JPY"
+        },
+        "costStatus": "actual",
+        "confirmationCode": "TLB4402",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-ghibli",
+        "title": "Ghibli Museum",
+        "category": "activity",
+        "source": "screenshot",
+        "sourceRef": "Ticket screenshot",
+        "place": {
+          "name": "Ghibli Museum",
+          "city": "Mitaka",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.6962,
+            "lng": 139.5704
+          }
+        },
+        "startsAt": "2026-10-16T15:00:00+09:00",
+        "endsAt": "2026-10-16T17:00:00+09:00",
+        "cost": {
+          "amount": 1000,
+          "currency": "JPY"
+        },
+        "costStatus": "actual",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-shibuya-sky",
+        "title": "Shibuya Sky at sunset",
+        "category": "activity",
+        "source": "tiktok",
+        "place": {
+          "name": "Shibuya Sky",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.658,
+            "lng": 139.7016
+          }
+        },
+        "startsAt": "2026-10-17T17:30:00+09:00",
+        "endsAt": "2026-10-17T18:30:00+09:00",
+        "cost": {
+          "amount": 2600,
+          "currency": "JPY"
+        },
+        "costStatus": "estimated",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-omoide",
+        "title": "Dinner at Omoide Yokocho",
+        "category": "place",
+        "source": "reel",
+        "place": {
+          "name": "Omoide Yokocho",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.6938,
+            "lng": 139.7
+          }
+        },
+        "startsAt": "2026-10-17T19:00:00+09:00",
+        "endsAt": "2026-10-17T21:00:00+09:00",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-sensoji",
+        "title": "Senso-ji early morning",
+        "category": "place",
+        "source": "youtube",
+        "place": {
+          "name": "Senso-ji",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.7148,
+            "lng": 139.7967
+          }
+        },
+        "startsAt": "2026-10-18T09:00:00+09:00",
+        "endsAt": "2026-10-18T10:30:00+09:00",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-tsukiji",
+        "title": "Tsukiji Outer Market",
+        "category": "place",
+        "source": "reel",
+        "place": {
+          "name": "Tsukiji Outer Market",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.6654,
+            "lng": 139.7707
+          }
+        },
+        "startsAt": "2026-10-18T11:15:00+09:00",
+        "endsAt": "2026-10-18T12:30:00+09:00",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-cooking",
+        "title": "Ramen cooking class",
+        "category": "activity",
+        "source": "gmail",
+        "startsAt": "2026-10-20T11:00:00+09:00",
+        "endsAt": "2026-10-20T14:00:00+09:00",
+        "cost": {
+          "amount": 8500,
+          "currency": "JPY"
+        },
+        "costStatus": "actual",
+        "confirmationCode": "CKC9911",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-sumo",
+        "title": "Sumo tournament, Ryogoku",
+        "category": "activity",
+        "source": "screenshot",
+        "startsAt": "2026-10-20T13:00:00+09:00",
+        "endsAt": "2026-10-20T17:00:00+09:00",
+        "cost": {
+          "amount": 6200,
+          "currency": "JPY"
+        },
+        "costStatus": "actual",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-national-museum",
+        "title": "Tokyo National Museum",
+        "category": "activity",
+        "source": "youtube",
+        "place": {
+          "name": "Tokyo National Museum",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.7188,
+            "lng": 139.7766
+          }
+        },
+        "startsAt": "2026-10-19T10:00:00+09:00",
+        "endsAt": "2026-10-19T12:30:00+09:00",
+        "addedBy": "traveler-aanya",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-flight-home-1",
+        "title": "TG683 HND → BKK",
+        "category": "booking",
+        "bookingKind": "flight",
+        "source": "gmail",
+        "place": {
+          "name": "Tokyo Haneda",
+          "city": "Tokyo",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.5494,
+            "lng": 139.7798
+          },
+          "airport": "HND"
+        },
+        "arrivalPlace": {
+          "name": "Suvarnabhumi",
+          "city": "Bangkok",
+          "countryCode": "TH",
+          "point": {
+            "lat": 13.69,
+            "lng": 100.7501
+          },
+          "airport": "BKK"
+        },
+        "startsAt": "2026-10-22T00:10:00+09:00",
+        "endsAt": "2026-10-22T04:50:00+07:00",
+        "cost": {
+          "amount": 31900,
+          "currency": "INR"
+        },
+        "costStatus": "actual",
+        "confirmationCode": "TG55PL",
+        "travelerName": "Sehej Sharma",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-flight-home-2",
+        "title": "TG315 BKK → DEL",
+        "category": "booking",
+        "bookingKind": "flight",
+        "source": "gmail",
+        "place": {
+          "name": "Suvarnabhumi",
+          "city": "Bangkok",
+          "countryCode": "TH",
+          "point": {
+            "lat": 13.69,
+            "lng": 100.7501
+          },
+          "airport": "BKK"
+        },
+        "arrivalPlace": {
+          "name": "Indira Gandhi International",
+          "city": "Delhi",
+          "countryCode": "IN",
+          "point": {
+            "lat": 28.5562,
+            "lng": 77.1
+          },
+          "airport": "DEL"
+        },
+        "startsAt": "2026-10-22T05:35:00+07:00",
+        "endsAt": "2026-10-22T08:25:00+05:30",
+        "costStatus": "actual",
+        "confirmationCode": "TG55PL",
+        "travelerName": "Sehej Sharma",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-fushimi",
+        "title": "Fushimi Inari before sunrise",
+        "category": "place",
+        "source": "reel",
+        "sourceRef": "https://www.instagram.com/reel/C8kyoto2torii/",
+        "place": {
+          "name": "Fushimi Inari Taisha",
+          "city": "Kyoto",
+          "countryCode": "JP",
+          "point": {
+            "lat": 34.9671,
+            "lng": 135.7727
+          }
+        },
+        "startsAt": "2026-10-21T07:00:00+09:00",
+        "endsAt": "2026-10-21T09:30:00+09:00",
+        "addedBy": "traveler-aanya",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-arashiyama",
+        "title": "Arashiyama Bamboo Grove",
+        "category": "place",
+        "source": "tiktok",
+        "place": {
+          "name": "Arashiyama Bamboo Grove",
+          "city": "Kyoto",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.017,
+            "lng": 135.6714
+          }
+        },
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-dotonbori",
+        "title": "Dotonbori street food crawl",
+        "category": "place",
+        "source": "youtube",
+        "place": {
+          "name": "Dotonbori",
+          "city": "Osaka",
+          "countryCode": "JP",
+          "point": {
+            "lat": 34.6687,
+            "lng": 135.5013
+          }
+        },
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-kawaguchi",
+        "title": "Lake Kawaguchi for Fuji views",
+        "category": "place",
+        "source": "reel",
+        "place": {
+          "name": "Lake Kawaguchi",
+          "city": "Fujikawaguchiko",
+          "countryCode": "JP",
+          "point": {
+            "lat": 35.5171,
+            "lng": 138.752
+          }
+        },
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-muji",
+        "title": "Muji stationery haul",
+        "category": "purchase",
+        "source": "reel",
+        "place": {
+          "name": "Tokyo",
+          "city": "Tokyo",
+          "countryCode": "JP"
+        },
+        "cost": {
+          "amount": 8000,
+          "currency": "JPY"
+        },
+        "costStatus": "estimated",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-kitkat",
+        "title": "Regional Kit-Kat flavours for the office",
+        "category": "purchase",
+        "source": "screenshot",
+        "place": {
+          "name": "Tokyo",
+          "city": "Tokyo",
+          "countryCode": "JP"
+        },
+        "cost": {
+          "amount": 3500,
+          "currency": "JPY"
+        },
+        "costStatus": "estimated",
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      },
+      {
+        "id": "item-onsen",
+        "title": "Day trip to an onsen town",
+        "category": "activity",
+        "source": "youtube",
+        "place": {
+          "name": "Hakone",
+          "city": "Hakone",
+          "countryCode": "JP"
+        },
+        "tripId": "trip-japan-autumn",
+        "createdAt": "2026-09-01T09:00:00.000Z",
+        "confidence": 0.9,
+        "extractionMethod": "deterministic"
+      }
+    ],
+    "checklist": [
+      {
+        "id": "chk-mxotjnbi-7xr5e",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Passport",
+        "generatedFrom": "every trip",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-semoa",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Phone charger",
+        "generatedFrom": "every trip",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-5zvzc",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Card that works abroad",
+        "generatedFrom": "every trip",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-99hq0",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Clothes for 8 nights",
+        "detail": "Laundry once is usually lighter than packing for every day.",
+        "generatedFrom": "trip length",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-hxdwl",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Layers for 16–22°C",
+        "detail": "Seasonal normals for Tokyo across your dates.",
+        "generatedFrom": "Japan climate",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-wv98y",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Type A/B plug adapter",
+        "detail": "Japan sockets will not take Type C, D, M plugs.",
+        "generatedFrom": "Japan sockets",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-0f8lz",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Cash in JPY",
+        "detail": "Plenty of places in Japan take nothing else.",
+        "generatedFrom": "Japan payments",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-s0v8q",
+        "tripId": "trip-japan-autumn",
+        "kind": "packing",
+        "label": "Shoes you can walk all day in",
+        "detail": "14 places and activities are filed for this trip.",
+        "generatedFrom": "your filed items",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-l04l4",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Ramen cooking class overlaps Sumo tournament, Ryogoku",
+        "detail": "Both are booked on Tue 20 Oct: Ramen cooking class runs until 14:00 but Sumo tournament, Ryogoku starts at 13:00.",
+        "generatedFrom": "conflict check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-clyo6",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Layover at BKK is below the minimum connection time",
+        "detail": "45 min between flights, but Suvarnabhumi publishes 90 min for international connections. A delay on the inbound leg loses the onward flight.",
+        "generatedFrom": "conflict check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-mi6rc",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Tokyo National Museum is shut on Mondays",
+        "detail": "You have it down for Mon 19 Oct, which is a Monday. Move it to another day.",
+        "generatedFrom": "conflict check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-2e0fp",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Sehej Sharma needs a visa for Japan",
+        "detail": "Visa required in advance on a passport from India. Apply at a Japanese consulate or an authorised agency before travel. Checked 1 Aug 2026.",
+        "generatedFrom": "compliance check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-fpjvn",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Aanya Rao needs a visa for Japan",
+        "detail": "Visa required in advance on a passport from India. Apply at a Japanese consulate or an authorised agency before travel. Checked 1 Aug 2026.",
+        "generatedFrom": "compliance check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-uexxn",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Sehej Sharma's passport expires too soon for Japan",
+        "detail": "The passport expires Sun 18 Oct, before the trip ends on Thu 22 Oct.",
+        "generatedFrom": "compliance check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-00525",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Not enough time between teamLab Borderless and Ghibli Museum",
+        "detail": "Only 30 min between them, but it is a 68 min transit ride (15.8 km). Move one, or drop the gap.",
+        "generatedFrom": "conflict check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-t13vv",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Traveller name differs between bookings",
+        "detail": "“Sehej Sharma” on AI142 DEL → HND, “S Sharma” on Shinjuku Granbell Hotel. Airlines and hotels do check this against your passport.",
+        "generatedFrom": "conflict check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-1ptnp",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Ghibli Museum needs booking ahead",
+        "detail": "Dated tickets only, released a month ahead and they sell out. Nothing filed for this one has a confirmation number, so it may not be booked yet.",
+        "generatedFrom": "conflict check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-qtiqm",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Shinjuku Granbell Hotel runs past your flight home",
+        "detail": "Check-out is Thu 22 Oct but TG315 BKK → DEL leaves Thu 22 Oct. You are paying for a night you will not sleep in, unless the check-out date is wrong.",
+        "generatedFrom": "money check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-c42fs",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Nothing booked to get from Tokyo to Kyoto",
+        "detail": "Fushimi Inari before sunrise is 373 km from where you were the day before, and no train or flight is filed for that hop.",
+        "generatedFrom": "conflict check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-n3g8d",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Sehej Sharma's insurance does not cover the whole trip",
+        "detail": "Policy runs Wed 14 Oct to Tue 20 Oct, but the trip runs Wed 14 Oct to Thu 22 Oct.",
+        "generatedFrom": "compliance check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      },
+      {
+        "id": "chk-mxotjnbi-6005i",
+        "tripId": "trip-japan-autumn",
+        "kind": "task",
+        "label": "Filed spend is over budget by ₹52,012.75",
+        "detail": "₹202,012.75 filed against a ₹150,000.00 target, and that is before anything without a price.",
+        "generatedFrom": "money check",
+        "done": false,
+        "createdAt": "2026-12-15T14:50:40.974Z"
+      }
+    ]
+  }
+}

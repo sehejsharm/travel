@@ -1138,7 +1138,7 @@ describe("divert state", () => {
     expect(getSnapshot().divert).toBeUndefined();
   });
 
-  it("ends the diversion when a merge restore brings back a copy of the trip without them", () => {
+  it("keeps the diversion when a merge restore brings back an older copy of the trip without them", () => {
     const japan = trip("Japan");
     const older = parseBackup(JSON.stringify(buildBackup()));
     if ("error" in older) throw new Error(older.error);
@@ -1147,11 +1147,12 @@ describe("divert state", () => {
     const ria = travelers(japan).find((traveler) => traveler.name === "Ria")!;
     startDivert({ tripId: japan, travelerId: ria.id, interestIds: ["coffee"], spot: spot() }, NOW);
 
+    // The device's copy of the trip wins a merge, so Ria is still in the group.
     restore(older, "merge");
-    expect(getSnapshot().divert).toBeUndefined();
+    expect(getSnapshot().divert?.travelerId).toBe(ria.id);
   });
 
-  it("ends the diversion when a merge restore leaves the trip with a group of one", () => {
+  it("keeps the diversion when a merge restore brings back an older copy with a group of one", () => {
     const japan = trip("Japan");
     const [sehej, aanya] = travelers(japan);
     removeTraveler(japan, aanya.id);
@@ -1163,7 +1164,7 @@ describe("divert state", () => {
     expect(getSnapshot().divert).toBeDefined();
 
     restore(older, "merge");
-    expect(getSnapshot().divert).toBeUndefined();
+    expect(getSnapshot().divert?.travelerId).toBe(sehej.id);
   });
 
   it("reads a session of the wrong shape as no session", () => {
