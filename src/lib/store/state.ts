@@ -197,13 +197,24 @@ function read(): AppState {
   }
 }
 
+/** The browser refused the last save, so what is on screen goes when the app closes. */
+let unsaved = false;
+
 function write(state: AppState): void {
   if (typeof window === "undefined" || storedIsOnlyCopy) return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    unsaved = false;
   } catch {
-    // Private mode and full quotas both throw; the session still works.
+    // A full store, or storage blocked in the browser's settings. The session
+    // still works from memory, and saveFailed() says so.
+    unsaved = true;
   }
+}
+
+/** True while the browser refuses to save, for a notice that offers a backup. */
+export function saveFailed(): boolean {
+  return unsaved;
 }
 
 let state: AppState | undefined;
@@ -320,9 +331,33 @@ export function storageFootprint(): { bytes: number; items: number } {
   return { bytes, items: state.items.length };
 }
 
+/**
+ * Another open copy of the app, a second tab or the installed app beside a
+ * browser tab, saved: load what it saved and redraw, so this copy's next save
+ * carries the other's changes instead of writing over them. A null key is
+ * another copy clearing storage. This copy stays on its own open trip while
+ * that trip is there, and what is stored now is saved, so nothing is unsaved.
+ */
+function reload(event: StorageEvent): void {
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  const next = read();
+  state = state && next.trips.some((trip) => trip.id === state!.activeTripId)
+    ? { ...next, activeTripId: state.activeTripId }
+    : next;
+  unsaved = false;
+  for (const listener of listeners) listener();
+}
+
 export function subscribe(listener: () => void): () => void {
+  // The browser tells only the other copies of a save, never the one saving.
+  // Listening from here, not at load, keeps the module importable where
+  // window has no addEventListener.
+  if (listeners.size === 0 && typeof window !== "undefined") window.addEventListener("storage", reload);
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && typeof window !== "undefined") window.removeEventListener("storage", reload);
+  };
 }
 
 export function getSnapshot(): AppState {
