@@ -1,0 +1,15 @@
+# Takes effect only once main is the default branch (Settings, General) and
+# Dependabot is on (Settings, Code security). Both are owner steps.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Let a release age a few days first: most hijacked versions are pulled within days (MAL-05).
+    cooldown:
+      default-days: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
