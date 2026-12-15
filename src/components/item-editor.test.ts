@@ -2,6 +2,7 @@ import { createElement, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Trip, TripItem } from "@/lib/domain/types";
+import { airportPlace } from "@/lib/reference/airports";
 
 /* The item sheet as static HTML: the sheet portals on the client only, so here it draws in place. */
 vi.mock("./sheet", () => ({
@@ -11,7 +12,7 @@ vi.mock("./sheet", () => ({
 
 /*
  * Pressing Save or Delete is calling the handler the sheet last drew it with.
- * The price fields start as a test types them, and the store's writes are
+ * The price and time fields start as a test types them, and the store's writes are
  * stubbed so what would be saved can be read. useState keeps its values
  * between static renders, call by call, so a press can be drawn again.
  */
@@ -31,7 +32,7 @@ vi.mock("./form", async (original) => {
     },
   };
 });
-const typed: { costAmount?: string; costCurrency?: string } = {};
+const typed: { costAmount?: string; costCurrency?: string; startsAt?: string; endsAt?: string } = {};
 const slots: unknown[] = [];
 let slot = 0;
 vi.mock("react", async (original) => {
@@ -85,15 +86,15 @@ const item: TripItem = {
 };
 
 /** A fresh sheet. */
-function show(onClose: () => void = () => undefined): string {
+function show(onClose: () => void = () => undefined, shown: TripItem = item): string {
   slots.length = 0;
-  return again(onClose);
+  return again(onClose, shown);
 }
 
 /** The same sheet drawn again, keeping whatever a press changed. */
-function again(onClose: () => void = () => undefined): string {
+function again(onClose: () => void = () => undefined, shown: TripItem = item): string {
   slot = 0;
-  return renderToStaticMarkup(createElement(ItemEditor, { item, trip, onClose }));
+  return renderToStaticMarkup(createElement(ItemEditor, { item: shown, trip, onClose }));
 }
 
 describe("the item sheet", () => {
@@ -216,6 +217,113 @@ describe("the item sheet's price", () => {
     expect(html).not.toMatch(/Not an amount|Pick a currency/);
     expect(vi.mocked(updateItem).mock.calls[0][1].cost).toBeUndefined();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("files a booking's first price as booked, as Fill in by hand does", () => {
+    typed.costAmount = "100";
+    typed.costCurrency = "JPY";
+    show(undefined, { ...item, category: "booking", bookingKind: "lodging" });
+    save.press!();
+
+    expect(vi.mocked(updateItem).mock.calls[0][1].costStatus).toBe("actual");
+  });
+});
+
+describe("the item sheet's times", () => {
+  const focus = vi.fn();
+  const getElementById = vi.fn((id: string) => ({ id, focus }));
+
+  beforeEach(() => {
+    vi.mocked(updateItem).mockClear();
+    focus.mockClear();
+    getElementById.mockClear();
+    vi.stubGlobal("document", { getElementById });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete typed.startsAt;
+    delete typed.endsAt;
+  });
+
+  it("says an end before the start, and Save keeps the sheet open on it", () => {
+    typed.endsAt = "2026-10-15T08:00";
+    const onClose = vi.fn();
+    const html = show(onClose);
+    save.press!();
+
+    expect(html).toMatch(/<input id="item-editor-endsAt"[^>]*aria-invalid="true"/);
+    expect(html).toContain("Ends before it starts");
+    expect(updateItem).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(getElementById).toHaveBeenCalledWith("item-editor-endsAt");
+    expect(focus).toHaveBeenCalled();
+  });
+
+  it("puts a flight's new arrival on its arrival's clock", () => {
+    typed.endsAt = "2026-10-15T20:00";
+    show(undefined, {
+      ...item,
+      category: "booking",
+      bookingKind: "flight",
+      place: airportPlace("DEL"),
+      arrivalPlace: airportPlace("HND"),
+      startsAt: "2026-10-15T09:00:00+05:30",
+      endsAt: undefined,
+    });
+    save.press!();
+
+    expect(vi.mocked(updateItem).mock.calls[0][1].endsAt).toBe("2026-10-15T20:00:00+09:00");
+  });
+
+  it("holds a flight's new arrival on another clock to no minimum, since it can read earlier", () => {
+    typed.endsAt = "2026-10-15T10:00";
+    const html = show(undefined, {
+      ...item,
+      category: "booking",
+      bookingKind: "flight",
+      place: airportPlace("HND"),
+      arrivalPlace: airportPlace("LAX"),
+      startsAt: "2026-10-15T17:00:00+09:00",
+      endsAt: undefined,
+    });
+    save.press!();
+
+    expect(html.match(/<input id="item-editor-endsAt"[^>]*>/)?.[0]).not.toContain("min=");
+    expect(vi.mocked(updateItem).mock.calls[0][1].endsAt).toBe("2026-10-15T10:00:00-05:00");
+  });
+
+  it("puts a new end on the start's clock when the item has no place", () => {
+    typed.startsAt = "2026-10-19T09:00";
+    typed.endsAt = "2026-10-19T10:00";
+    slots.length = 0;
+    slot = 0;
+    const html = renderToStaticMarkup(
+      createElement(ItemEditor, {
+        item: { ...item, startsAt: "2026-10-15T09:00:00+05:30", endsAt: undefined },
+        trip: {
+          ...trip,
+          destinationCountries: ["IN", "JP"],
+          legs: [
+            { id: "l1", countryCode: "IN", startDate: "2026-10-14", endDate: "2026-10-17" },
+            { id: "l2", countryCode: "JP", startDate: "2026-10-17", endDate: "2026-10-22" },
+          ],
+        },
+        onClose: () => undefined,
+      }),
+    );
+    save.press!();
+
+    expect(html).not.toContain("Ends before it starts");
+    expect(vi.mocked(updateItem).mock.calls[0][1].endsAt).toBe("2026-10-19T10:00:00+05:30");
+  });
+
+  it("puts an idea with no place on the trip's clock for its day", () => {
+    typed.startsAt = "2026-10-14T09:00";
+    show(undefined, { ...item, startsAt: undefined, endsAt: undefined });
+    save.press!();
+
+    expect(vi.mocked(updateItem).mock.calls[0][1].startsAt).toBe("2026-10-14T09:00:00+09:00");
   });
 });
 

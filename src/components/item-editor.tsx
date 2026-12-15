@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { addHours, fromLocalInput, offsetOf, toLocalInput } from "@/lib/datetime";
 import type { BookingKind, ItemCategory, PlaceRef, Trip, TripItem } from "@/lib/domain/types";
-import { endsBeforeStart, offsetForCountry, readCost, resolvePlace } from "@/lib/item-form";
+import { endsBeforeStart, readCost, resolvePlace } from "@/lib/item-form";
+import { itemOffsets } from "@/lib/manual-entry";
 import { removeItem, unscheduleItem, updateItem } from "@/lib/store/state";
 import {
   BorderlessButton,
@@ -45,7 +46,7 @@ const BOOKING_KINDS: { value: BookingKind; label: string }[] = [
   { value: "other", label: "Other" },
 ];
 
-// The price fields' ids, so a refused Save can put the cursor in the one to fix.
+// The price and time fields' ids, so a refused Save can put the cursor in the one to fix.
 const COST_ID = "item-editor";
 
 interface Draft {
@@ -74,7 +75,7 @@ function toDraft(item: TripItem): Draft {
     placeName: item.place?.name ?? "",
     costAmount: item.cost ? String(item.cost.amount) : "",
     costCurrency: item.cost?.currency ?? "",
-    costStatus: item.costStatus ?? "estimated",
+    costStatus: item.costStatus ?? (item.category === "booking" ? "actual" : "estimated"),
     confirmationCode: item.confirmationCode ?? "",
     travelerName: item.travelerName ?? "",
     refundableUntil: toLocalInput(item.refundableUntil),
@@ -112,18 +113,6 @@ function ItemEditorForm({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
 
-  /**
-   * Times keep the offset they were filed with. A newly scheduled item takes
-   * the offset of the country it happens in, so distance and layover checks
-   * compare like with like.
-   */
-  function offsetFor(existing?: string): string {
-    const known = offsetOf(existing);
-    if (known) return known;
-
-    return offsetForCountry(placeFor(draft.placeName)?.countryCode ?? item.place?.countryCode);
-  }
-
   // A price that cannot be filed is said, as on the Add screen, and never dropped.
   const price = readCost(draft.costAmount, draft.costCurrency);
 
@@ -133,14 +122,10 @@ function ItemEditorForm({
       document.getElementById(`${COST_ID}-${field}`)?.focus();
       return;
     }
-
-    const startOffset = offsetFor(item.startsAt);
-    const startsAt = fromLocalInput(draft.startsAt, startOffset);
-    // An end before the start is a typo, not an intention.
-    const typedEnd = fromLocalInput(draft.endsAt, offsetFor(item.endsAt) || startOffset);
-    const endsAt = endsBeforeStart(startsAt, typedEnd) ? undefined : typedEnd;
-
-    const place = placeFor(draft.placeName);
+    if (endEarly) {
+      document.getElementById(`${COST_ID}-endsAt`)?.focus();
+      return;
+    }
 
     const { cost } = price;
 
@@ -149,8 +134,8 @@ function ItemEditorForm({
       category: draft.category,
       bookingKind: draft.bookingKind || undefined,
       startsAt,
-      endsAt: startsAt ? endsAt : undefined,
-      place,
+      endsAt: startsAt ? typedEnd : undefined,
+      place: placed,
       cost,
       costStatus: cost ? draft.costStatus : undefined,
       confirmationCode: draft.confirmationCode.trim() || undefined,
@@ -188,8 +173,27 @@ function ItemEditorForm({
     return resolvePlace(name, isFlight);
   }
 
-  // A time filed on another clock (a flight landing elsewhere) can read earlier than it left.
-  const sameZone = !item.endsAt || offsetOf(item.startsAt) === offsetOf(item.endsAt);
+  /**
+   * Times keep the offset they were filed with. A new start takes its place's
+   * clock, or the trip's on its day when it has no place, as on the Add
+   * screen. A new end stays on the start's clock unless it lands on another,
+   * as a flight to another country does.
+   */
+  const placed = placeFor(draft.placeName);
+  const from = placed?.countryCode ? placed : item.place;
+  const clock = itemOffsets(from, item.arrivalPlace, trip, {
+    start: draft.startsAt.slice(0, 10),
+    end: draft.endsAt.slice(0, 10),
+  });
+  const startOffset = offsetOf(item.startsAt) || clock.start;
+  const endOffset = offsetOf(item.endsAt) || (clock.end !== clock.start ? clock.end : startOffset);
+  const startsAt = fromLocalInput(draft.startsAt, startOffset);
+  const typedEnd = fromLocalInput(draft.endsAt, endOffset);
+  // An end before the start is said, as on the Add screen, rather than dropped.
+  const endEarly = endsBeforeStart(startsAt, typedEnd);
+
+  // An end on another clock (a flight landing elsewhere) can read earlier than it left.
+  const sameZone = startOffset === endOffset;
 
   return (
     <Sheet
@@ -238,6 +242,8 @@ function ItemEditorForm({
           end={draft.endsAt}
           onStart={(value) => set("startsAt", value)}
           onEnd={(value) => set("endsAt", value)}
+          endError={endEarly ? "Ends before it starts" : undefined}
+          idPrefix={COST_ID}
           sameZone={sameZone}
           action={
             !draft.startsAt && (
