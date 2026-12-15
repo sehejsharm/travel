@@ -57,9 +57,9 @@ export async function advise(request: AdviceRequest): Promise<AdviceResult> {
       tiersUsed.push("places");
     }
     thin = thinInterests(candidates, interests.map((interest) => interest.id));
-  } else if (thin.length > 0 && !hasPlacesKey()) {
-    notes.push("Google Places is not configured, so nearby lookups were skipped.");
   } else if (thin.length > 0) {
+    // Which key is missing is the server's setup, so it goes to the log, not the reply.
+    if (!hasPlacesKey()) console.warn("paid-alert Places search skipped: no Google Places key is set.");
     notes.push("Nearby places were not looked up this time.");
   }
 

@@ -198,9 +198,10 @@ export default function PrivacyPolicy() {
         </p>
         <p>
           To keep scripts from running up those two features, our server checks that each request
-          comes from the Manifest app, and counts requests from each IP address over a rolling
-          minute. The count is kept in memory only, never written down or linked to anything else,
-          and is lost when that server instance stops.
+          comes from the Manifest app, and counts requests in each minute, from each IP address
+          (for an IPv6 address, the block its connection was given) and from everyone together.
+          The count is kept in memory only, never written down or linked to anything else, and is
+          lost when that server instance stops.
         </p>
       </Section>
 

@@ -114,17 +114,17 @@ describe("the extract route with an image over the limit", () => {
 describe("the extract route with pasted text (PICT table 6a)", () => {
   it.each([
     [1, "screenshot", "Vague20000", "Works", 200, "llm"],
-    [4, "screenshot", "Vague20000", "NoKey", 200, "No API key set, so nothing was escalated."],
+    [4, "screenshot", "Vague20000", "NoKey", 200, "Model pass unavailable. Review the fields below."],
     [5, "screenshot", "Blank", "NotCalled", 400, "Nothing to extract."],
-    [6, "toString", "Vague20000", "NoKey", 200, "No API key set, so nothing was escalated."],
+    [6, "gmail", "Vague20000", "NoKey", 200, "Model pass unavailable. Review the fields below."],
     [7, "unknown", "Vague20000", "NotCalled", 400, "Unknown source."],
     [8, "screenshot", "Over20001", "NotCalled", 413, "That is too long to extract in one go."],
-    [9, "toString", "Blank", "NotCalled", 400, "Nothing to extract."],
+    [9, "gmail", "Blank", "NotCalled", 400, "Nothing to extract."],
     [10, "unknown", "Blank", "NotCalled", 400, "Unknown source."],
     [11, "unknown", "Clear", "NotCalled", 400, "Unknown source."],
-    [12, "toString", "Vague20000", "Fails", 200, "Model pass unavailable. Review the fields below."],
-    [13, "toString", "Clear", "NotCalled", 200, "deterministic"],
-    [14, "toString", "Vague20000", "Works", 200, "llm"],
+    [12, "gmail", "Vague20000", "Fails", 200, "Model pass unavailable. Review the fields below."],
+    [13, "gmail", "Clear", "NotCalled", 200, "deterministic"],
+    [14, "gmail", "Vague20000", "Works", 200, "llm"],
   ] as const)("row %i: %s, %s text, model %s: %i", async (_row, source, text, state, status, says) => {
     modelIs(state);
 
@@ -138,31 +138,48 @@ describe("the extract route with pasted text (PICT table 6a)", () => {
       expect(body.method).toBe("deterministic");
       expect(body.escalationReason).toContain(says);
     }
+    // Which keys the server has stays in its own log.
+    expect(JSON.stringify(body)).not.toMatch(/API key|ANTHROPIC/);
+    if (state === "NoKey") {
+      expect(console.warn).toHaveBeenCalledWith("paid-alert Extraction skipped: no Anthropic key is set.");
+    }
     expect(model.calls).toBe(state === "NotCalled" || state === "NoKey" ? 0 : 1);
   });
+
+  it.each(["toString", "constructor", "__proto__"])(
+    "turns away %s, a name every object has, as an unknown source",
+    async (source) => {
+      modelIs("Works");
+
+      const response = await post({ source, text: TEXT.Vague20000 });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: string }).error).toBe("Unknown source.");
+      expect(model.calls).toBe(0);
+    },
+  );
 });
 
 describe("the extract route with a screenshot (PICT table 6b)", () => {
   const SMALL = { data: "aGVsbG8=", mediaType: "image/jpeg" };
   const HEIC = { ...SMALL, mediaType: "image/heic" };
   const OVER = { ...SMALL, data: "A".repeat(5_600_001) };
-  const NO_KEY =
-    "Reading images needs an ANTHROPIC_API_KEY on the server. Paste the text instead and it will still work.";
+  const NO_KEY = "Reading screenshots is not available right now. Paste the text instead and it will still work.";
   const FAILED = "Could not read that screenshot just now. Try again in a minute, or paste the text instead.";
 
   it.each([
     [1, "screenshot", true, "Fails", SMALL, 503, FAILED],
     [2, "screenshot", false, "Fails", SMALL, 503, FAILED],
-    [3, "toString", true, "Fails", SMALL, 503, FAILED],
+    [3, "gmail", true, "Fails", SMALL, 503, FAILED],
     [4, "screenshot", true, "Works", SMALL, 200, undefined],
     [5, "screenshot", false, "Works", SMALL, 200, undefined],
     [6, "screenshot", true, "NoKey", SMALL, 503, NO_KEY],
     [7, "screenshot", false, "NoKey", SMALL, 503, NO_KEY],
     [9, "unknown", true, "NotCalled", SMALL, 400, "Unknown source."],
-    [10, "toString", false, "NoKey", SMALL, 503, NO_KEY],
+    [10, "gmail", false, "NoKey", SMALL, 503, NO_KEY],
     [11, "screenshot", true, "NotCalled", HEIC, 415, "Use a PNG, JPEG, WebP or GIF screenshot."],
     [12, "screenshot", false, "NotCalled", HEIC, 415, "Use a PNG, JPEG, WebP or GIF screenshot."],
-    [13, "toString", false, "Works", SMALL, 200, undefined],
+    [13, "gmail", false, "Works", SMALL, 200, undefined],
     [14, "unknown", false, "NotCalled", SMALL, 400, "Unknown source."],
     [15, "screenshot", true, "NotCalled", OVER, 413, "That image is too large. Under 4 MB works best."],
   ] as const)("row %i: %s, text too %s, model %s", async (_row, source, withText, state, image, status, error) => {
@@ -174,6 +191,10 @@ describe("the extract route with a screenshot (PICT table 6b)", () => {
     expect(response.status).toBe(status);
     if (error) expect(body.error).toBe(error);
     else expect(body.method).toBe("llm");
+    expect(JSON.stringify(body)).not.toMatch(/API key|ANTHROPIC/);
+    if (state === "NoKey") {
+      expect(console.warn).toHaveBeenCalledWith("paid-alert Image extraction skipped: no Anthropic key is set.");
+    }
     expect(model.calls).toBe(state === "Works" || state === "Fails" ? 1 : 0);
   });
 });
@@ -204,5 +225,14 @@ describe("the extract route with paid features switched off", () => {
     expect(body.escalationReason).toMatch(/ Reading with the model is paused, so nothing was escalated\.$/);
     expect(body.escalationReason).not.toContain("No API key");
     expect(model.calls).toBe(0);
+  });
+
+  it("logs no missing key while paused, even with none set", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+
+    await post({ source: "screenshot", image: { data: "aGVsbG8=", mediaType: "image/jpeg" } });
+    await post({ source: "manual", text: "dinner somewhere nice" });
+
+    expect(console.warn).not.toHaveBeenCalledWith(expect.stringContaining("no Anthropic key"));
   });
 });

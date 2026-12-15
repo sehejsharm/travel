@@ -44,9 +44,11 @@ describe("the advise route with nothing to show", () => {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
     }
+    vi.restoreAllMocks();
   });
 
   it("tells the traveller what happened and what they can do, not how to configure the server", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     // Tokyo has no published picks for hidden gems.
     const response = await advise(
       new Request("https://manifest.example/api/advise", {
@@ -62,9 +64,33 @@ describe("the advise route with nothing to show", () => {
     );
 
     expect(response.status).toBe(503);
-    const { error } = (await response.json()) as { error: string };
+    const { error, notes } = (await response.json()) as { error: string; notes: string[] };
     expect(error).toBe("Nothing came back for Tokyo that I could verify. File a few places you like, then look again.");
     expect(error).not.toMatch(/API key|paid tiers/);
+    // Which key is missing goes to the server's log, not to the traveller.
+    expect(notes).toEqual(["Nearby places were not looked up this time.", "The web was not searched this time."]);
+    expect(warn).toHaveBeenCalledWith("paid-alert Places search skipped: no Google Places key is set.");
+  });
+
+  it("keeps a country code only when it is two capital letters", async () => {
+    // Tokyo has published picks for food, so this answers without any key.
+    for (const [countryCode, kept] of [["x".repeat(500), undefined], ["JP", "JP"]] as const) {
+      const response = await advise(
+        new Request("https://manifest.example/api/advise", {
+          method: "POST",
+          headers: {
+            host: "manifest.example",
+            origin: "https://manifest.example",
+            "sec-fetch-site": "same-origin",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ destination: "Tokyo", countryCode, interests: ["food"] }),
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as { countryCode?: string }).countryCode).toBe(kept);
+    }
   });
 
   it("says Discover is paused while paid features are switched off, before any paid call", async () => {
