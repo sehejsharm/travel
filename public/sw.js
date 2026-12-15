@@ -48,6 +48,14 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(page)
         .then((response) => {
+          // An address answering an error (an outage, or a deleted or broken
+          // project) has not lost the page, so a page this device opened before
+          // opens from its saved copy, trips and backup with it. An address never
+          // opened here still gets the real not-found page, and a route removed
+          // on purpose keeps opening from an old copy until CACHE is bumped.
+          if (response.status === 404 || response.status >= 500) {
+            return caches.match(page).then((cached) => cached ?? response);
+          }
           cachePut(page, response);
           return response;
         })

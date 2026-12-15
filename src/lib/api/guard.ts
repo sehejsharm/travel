@@ -15,8 +15,9 @@
  *      and it is a type a cross-site form or a no-cors fetch cannot send, so a
  *      browser elsewhere cannot fire one of these without asking permission
  *      first — which nothing here grants.
- *   3. A per-IP budget over a rolling window, so a browser that does send the
- *      right Origin still cannot sit in a loop.
+ *   3. A per-IP budget for each fixed window (IPv6 counted per /64), and a
+ *      ceiling on all callers together on one server copy, so a browser that
+ *      does send the right Origin still cannot sit in a loop.
  *
  * None of these headers stops a script that writes its own: curl can claim any
  * Origin, Sec-Fetch-Site and Content-Type it likes. They turn away browsers on
@@ -24,10 +25,12 @@
  *
  * Be honest about the limits of (3): each serverless instance keeps its own
  * counters, so the effective ceiling is the limit times however many instances
- * are warm, and a rotating IP gets a fresh budget. It is a speed bump against
- * casual abuse, not a wall against a determined one. The wall is the spend cap
- * set on the Anthropic account, which is the thing that actually bounds the
- * bill and belongs there rather than in this file.
+ * are warm, and a rotating IP gets a fresh budget. The window is fixed, not
+ * rolling, so a caller can fit up to twice the limit into the seconds either
+ * side of a reset. It is a speed bump against casual abuse, not a wall against
+ * a determined one. The wall is the spend cap set on the Anthropic account,
+ * which is the thing that actually bounds the bill and belongs there rather
+ * than in this file.
  */
 
 /**
@@ -45,6 +48,8 @@ const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
 export interface Budget {
   /** Requests allowed per window, per IP. */
   limit: number;
+  /** Requests allowed per window from everyone together, on one server copy. */
+  total: number;
   windowMs: number;
 }
 
@@ -60,6 +65,8 @@ interface Window {
  * advisor's budget as well.
  */
 const windows = new Map<string, Window>();
+/** Keyed by route alone, so new addresses cannot add up to more than the total. */
+const totals = new Map<string, Window>();
 
 /** Keeps the map from growing without bound on a long-lived instance. */
 function sweep(now: number): void {
@@ -130,8 +137,34 @@ function isJson(request: Request): boolean {
 /** Best available client identity behind Vercel's proxy. */
 function clientKey(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]!.trim();
-  return request.headers.get("x-real-ip") ?? "unknown";
+  if (forwarded) return network(forwarded.split(",")[0]!.trim());
+  return network(request.headers.get("x-real-ip") ?? "unknown");
+}
+
+/**
+ * One IPv6 connection is usually given a whole /64 block and can pick a new
+ * address inside it at will, so the block is what gets counted. IPv4, and an
+ * IPv4 address written inside IPv6, stay whole.
+ */
+function network(address: string): string {
+  if (!address.includes(":") || address.includes(".")) return address;
+  const [head = "", tail = ""] = address.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  // Never below zero, so a malformed header cannot throw here.
+  const fill = Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0");
+  const groups = [...left, ...fill, ...right].slice(0, 4).map((group) => group.replace(/^0+(?=.)/, ""));
+  return `${groups.join(":")}::/64`;
+}
+
+/** The live window for a key, started afresh when there is none or it has passed. */
+function windowFor(map: Map<string, Window>, key: string, windowMs: number, now: number): Window {
+  let current = map.get(key);
+  if (!current || current.resetAt <= now) {
+    current = { count: 0, resetAt: now + windowMs };
+    map.set(key, current);
+  }
+  return current;
 }
 
 /**
@@ -139,7 +172,10 @@ function clientKey(request: Request): string {
  * let it through. Callers check for a response and return it unchanged.
  */
 export function guard(request: Request, route: string, budget: Budget): Response | undefined {
+  // Each refusal logs the route and the reason only, never the address or the
+  // Origin, so the privacy page's word that the count is never written down holds.
   if (!fetchedFromThisApp(request) || !sameOrigin(request)) {
+    console.warn(`guard-refused route=${route} reason=origin`);
     return Response.json(
       { error: "This endpoint only answers the app it belongs to." },
       { status: 403 },
@@ -148,33 +184,33 @@ export function guard(request: Request, route: string, budget: Budget): Response
 
   // Before the budget, so a malformed request does not spend any of it.
   if (!isJson(request)) {
+    console.warn(`guard-refused route=${route} reason=type`);
     return Response.json({ error: "Send the request body as JSON." }, { status: 415 });
   }
 
   const now = Date.now();
   sweep(now);
 
-  const key = `${route}:${clientKey(request)}`;
-  const current = windows.get(key);
+  const mine = windowFor(windows, `${route}:${clientKey(request)}`, budget.windowMs, now);
+  const all = windowFor(totals, route, budget.windowMs, now);
+  const full = mine.count >= budget.limit ? mine : all.count >= budget.total ? all : undefined;
 
-  if (!current || current.resetAt <= now) {
-    windows.set(key, { count: 1, resetAt: now + budget.windowMs });
-    return undefined;
-  }
-
-  if (current.count >= budget.limit) {
-    const retryAfter = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
+  if (full) {
+    console.warn(`guard-refused route=${route} reason=${full === mine ? "budget" : "total"}`);
+    const retryAfter = Math.max(1, Math.ceil((full.resetAt - now) / 1000));
     return Response.json(
       { error: "That is a lot of requests in a short time. Give it a minute." },
       { status: 429, headers: { "retry-after": String(retryAfter) } },
     );
   }
 
-  current.count += 1;
+  mine.count += 1;
+  all.count += 1;
   return undefined;
 }
 
 /** Exposed for tests, which must not inherit counters from each other. */
 export function resetBudgets(): void {
   windows.clear();
+  totals.clear();
 }

@@ -36,6 +36,10 @@ export const CURRENCY_SYMBOLS: Record<string, string> = {
   NPR: "NPR ",
 };
 
+// Yen, rupiah and dong have no cents: prices in them are shown whole, and a
+// dot in one groups thousands (amount.ts reads "Rp50.000" as fifty thousand).
+export const NO_CENTS = ["JPY", "IDR", "VND"];
+
 export function isKnownCurrency(code: string): boolean {
   return code.toUpperCase() in PER_USD;
 }
@@ -49,7 +53,7 @@ export function convert(amount: number, from: string, to: string): number | unde
 
 export function formatMoney(amount: number, currency: string): string {
   const symbol = CURRENCY_SYMBOLS[currency.toUpperCase()] ?? `${currency} `;
-  const fractionDigits = currency.toUpperCase() === "JPY" || currency.toUpperCase() === "IDR" || currency.toUpperCase() === "VND" ? 0 : 2;
+  const fractionDigits = NO_CENTS.includes(currency.toUpperCase()) ? 0 : 2;
   const formatted = amount.toLocaleString("en-US", {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,

@@ -74,3 +74,12 @@ it("reads a backup without zod trying eval, which the policy refuses", async () 
   await import("./store/backup-parse");
   expect(z.config().jitless).toBe(true);
 });
+
+it("keeps another site from holding on to a window it opened on the app", async () => {
+  const coop = (await everyPath()).find((header) => header.key === "Cross-Origin-Opener-Policy");
+  expect(coop?.value).toBe("same-origin");
+});
+
+it("switches off the image optimiser nothing uses", () => {
+  expect(nextConfig.images?.unoptimized).toBe(true);
+});

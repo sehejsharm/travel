@@ -1,6 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { logAnthropicFailure } from "../anthropic-log";
+import { logAnthropicFailure, logPaidCall } from "../anthropic-log";
 import type { Candidate } from "./types";
 
 /**
@@ -10,7 +10,8 @@ import type { Candidate } from "./types";
  */
 
 const MODEL = "claude-opus-5";
-const MAX_PAUSE_ROUNDS = 3;
+const MAX_PAUSE_ROUNDS = 1;
+const MAX_TOKENS = 4000;
 
 export function hasSearchCredentials(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
@@ -42,23 +43,25 @@ Search for current recommendations. For each place, note its exact name, the nei
   try {
     let response = await client.messages.create({
       model: MODEL,
-      max_tokens: 8000,
+      max_tokens: MAX_TOKENS,
       output_config: { effort: "low" },
       // Dynamic-filtering variant; it runs code itself, so no code_execution tool here.
       tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 6 }],
       messages,
     });
+    logPaidCall("advise", "web-search", response);
 
     // A long search can hand the turn back before it is finished.
     for (let round = 0; response.stop_reason === "pause_turn" && round < MAX_PAUSE_ROUNDS; round++) {
       messages.push({ role: "assistant", content: response.content });
       response = await client.messages.create({
         model: MODEL,
-        max_tokens: 8000,
+        max_tokens: MAX_TOKENS,
         output_config: { effort: "low" },
         tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 6 }],
         messages,
       });
+      logPaidCall("advise", "web-search", response);
     }
 
     if (response.stop_reason === "refusal") return null;
@@ -85,7 +88,7 @@ function collect(response: Anthropic.Message): SearchFindings | null {
 
     // On a tool error the content is a single object, not a list of results.
     if (!Array.isArray(block.content)) {
-      console.warn(`Web search error: ${block.content.error_code}`);
+      console.warn(`paid-alert Web search error: ${block.content.error_code}`);
       continue;
     }
 

@@ -96,6 +96,8 @@ export function budgetFlags({ trip, items }: RuleContext): Flag[] {
         rollup.currency,
       )} target, and that is before anything without a price.`,
       itemIds: [],
+      // To the penny, as the title shows it, so float noise cannot reopen a ticked task.
+      amount: Math.round((rollup.total - rollup.target) * 100) / 100,
     });
   }
 

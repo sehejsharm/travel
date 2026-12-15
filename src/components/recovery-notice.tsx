@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { download } from "@/lib/download";
-import { discardUnreadableCopy, savingPaused, subscribe, unreadableCopy } from "@/lib/store/state";
+import { discardUnreadableCopy, saveFailed, savingPaused, subscribe, unreadableCopy } from "@/lib/store/state";
 import { BorderlessButton, PrimaryButton } from "./form";
 import { Card } from "./ui";
 
@@ -47,5 +48,21 @@ export function RecoveryNotice() {
         </BorderlessButton>
       </div>
     </Card>
+  );
+}
+
+/**
+ * The browser refused the last save, which can happen on any screen, so the
+ * shell shows this on every one. The server never fails a save and draws
+ * nothing, so hydration matches; the next save that goes through removes it.
+ */
+export function SaveFailedNotice() {
+  const failed = useSyncExternalStore(subscribe, saveFailed, () => false);
+  if (!failed) return null;
+
+  return (
+    <p role="alert" className="status-critical mb-4 rounded-control bg-critical-soft px-3 py-2 text-footnote text-critical">
+      Not saved on this device: <Link href="/more#this-device" className="underline">export a backup now</Link>.
+    </p>
   );
 }

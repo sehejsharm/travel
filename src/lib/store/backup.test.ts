@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Trip } from "../domain/types";
 import { runChecks } from "../rules";
 import type { AppState } from "./state";
@@ -8,7 +9,9 @@ import {
   backupSizeError,
   buildBackup,
   BACKUP_VERSION,
+  lastBackupAt,
   MAX_BACKUP_BYTES,
+  noteBackup,
   restore,
   type Backup,
   type RestoreMode,
@@ -224,6 +227,39 @@ describe("backup", () => {
   });
 });
 
+describe("the last backup date", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is remembered on this device, beside the trips rather than in them", () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => void stored.set(key, value),
+      },
+    });
+
+    expect(lastBackupAt()).toBeUndefined();
+    noteBackup(new Date("2026-12-01T10:00:00Z"));
+
+    expect(lastBackupAt()).toBe("2026-12-01T10:00:00.000Z");
+    expect(stored.get("manifest.backup.last")).toBe("2026-12-01T10:00:00.000Z");
+    expect(stored.has("manifest.state.v2")).toBe(false);
+  });
+
+  it("is simply not known when storage is blocked", () => {
+    const blocked = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    vi.stubGlobal("window", { localStorage: { getItem: blocked, setItem: blocked } });
+
+    expect(() => noteBackup()).not.toThrow();
+    expect(lastBackupAt()).toBeUndefined();
+  });
+});
+
 describe("backup size", () => {
   it("lets through anything a real backup could be", () => {
     expect(backupSizeError(0)).toBeUndefined();
@@ -381,6 +417,64 @@ describe("backup records", () => {
   });
 });
 
+describe("the readable part of a damaged backup", () => {
+  const japan = state().trips[0];
+  const flight = everything().items[0];
+
+  function twoTrips(): string {
+    const peru: Trip = { ...japan, id: "t2", name: "Peru", destinationCountries: ["PE"] };
+    return edited(
+      (file) => {
+        delete (file.state.trips[1] as Partial<Trip>).endDate;
+      },
+      state({ trips: [japan, peru], items: [flight, { ...flight, id: "i2", tripId: "t2" }] }),
+    );
+  }
+
+  it("keeps the refusal as it was, and offers the trips that read, listing what is left out", () => {
+    const parsed = parseBackup(twoTrips());
+
+    if (!("error" in parsed)) throw new Error("expected the backup to be refused");
+    expect(parsed.error).toBe("That backup is damaged, so nothing was restored. Trip 2 (“Peru”): end date is missing.");
+    expect(parsed.readable?.state.trips.map((trip) => trip.name)).toEqual(["Japan"]);
+    expect(parsed.readable?.state.items.map((item) => item.id)).toEqual(["i1"]);
+    expect(parsed.readable?.state.activeTripId).toBe("t1");
+    expect(parsed.readable?.skipped).toEqual([
+      "Trip 2 (“Peru”): end date is missing.",
+      "1 more record belonged to a trip left out.",
+    ]);
+  });
+
+  it("leaves out a damaged record of a trip that reads, and a list that is not a list", () => {
+    const broken = edited(
+      (file) => {
+        (file.state.items[1] as unknown as Record<string, unknown>).category = "food";
+        (file.state as unknown as Record<string, unknown>).checklist = { 0: "Passport" };
+      },
+      state({ items: [flight, { ...flight, id: "i2" }] }),
+    );
+    const parsed = parseBackup(broken);
+
+    if (!("error" in parsed)) throw new Error("expected the backup to be refused");
+    expect(parsed.readable?.state.items.map((item) => item.id)).toEqual(["i1"]);
+    expect(parsed.readable?.state.checklist).toEqual([]);
+    expect(parsed.readable?.skipped).toEqual([
+      "Filed item 2 (“AI 306 DEL → NRT”): category is “food”, which Manifest does not know.",
+      "Checklist should be a list.",
+    ]);
+  });
+
+  it("has no readable part when no trip reads", () => {
+    const broken = edited((file) => {
+      delete (file.state.trips[0] as Partial<Trip>).endDate;
+    });
+
+    expect(parseBackup(broken)).toEqual({
+      error: "That backup is damaged, so nothing was restored. Trip 1 (“Japan”): end date is missing.",
+    });
+  });
+});
+
 /**
  * Table 9 of the review: a file of two trips for an Indian passport, read,
  * restored, then checked. Trip A goes to Japan (no months of passport validity
@@ -459,7 +553,8 @@ describe("restoring a file, then checking it", () => {
 
       const restored = getSnapshot();
       expect(restored.trips).toHaveLength(trips);
-      expect(restored.activeTripId).toBe(opens);
+      // Adding to a device keeps the trip open there; only an empty device opens the file's choice.
+      expect(restored.activeTripId).toBe(hadTrips && mode === "merge" ? "h" : opens);
       expect(restored.advice).toHaveLength(1);
 
       // The entry checks ran on trip A: the visa is found, and nothing is
@@ -470,4 +565,80 @@ describe("restoring a file, then checking it", () => {
       for (const flag of flags) expect(`${flag.title} ${flag.detail}`).not.toContain("Invalid Date");
     },
   );
+});
+
+/** Where the file and the device hold the same record, the device's copy stays. */
+describe("adding a backup to what is on the device", () => {
+  const person = (id: string, name: string) => ({ id, name, passportCountry: "IN", passportExpiry: "2030-01-01" });
+  const japan = state().trips[0];
+  const flight = everything().items[0];
+
+  beforeEach(() => {
+    wipeEverything();
+  });
+
+  it("keeps the device's trips and items, and adds only what it is missing", () => {
+    const peru: Trip = { ...japan, id: "t2", name: "Peru", destinationCountries: ["PE"] };
+    const file = buildBackup(
+      state({
+        trips: [{ ...japan, travelers: [person("p1", "Asha"), person("p2", "Ravi")] }, peru],
+        items: [{ ...flight, notes: "old" }, { ...flight, id: "i2", tripId: "t2" }],
+      }),
+    );
+    replaceState(
+      state({
+        trips: [
+          { ...japan, name: "Japan, autumn", travelers: [person("p1", "Asha"), person("p2", "Ravi"), person("p3", "Meera")] },
+        ],
+        items: [{ ...flight, notes: "new" }],
+      }),
+    );
+
+    restore(file, "merge");
+
+    const { trips, items } = getSnapshot();
+    expect(trips.map((trip) => trip.name)).toEqual(["Japan, autumn", "Peru"]);
+    expect(trips[0].travelers).toHaveLength(3);
+    expect(items.map((item) => [item.id, item.notes])).toEqual([
+      ["i1", "new"],
+      ["i2", "Window seat"],
+    ]);
+  });
+
+  it("keeps the device's saved suggestions for a question the file also answers", () => {
+    const saved = everything().advice![0];
+    const onDevice = { ...saved, result: { ...saved.result, generatedAt: "2026-12-01T10:00:00Z" } };
+    const file = buildBackup(state({ advice: [saved] }));
+    replaceState(state({ advice: [onDevice] }));
+
+    restore(file, "merge");
+
+    expect(getSnapshot().advice).toEqual([onDevice]);
+  });
+});
+
+/**
+ * Files written by Manifest's own export at f80347c, from the sample trip and
+ * from every field the app can fill. They hold seed and test data only. This
+ * passes today by design: it fails the day a change stops old files restoring.
+ */
+describe("backups Manifest already wrote", () => {
+  beforeEach(() => {
+    wipeEverything();
+  });
+
+  it.each(["backup-2026-12-sample.json", "backup-2026-12-every-field.json"])("%s restores unchanged", (name) => {
+    const text = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
+    const file = JSON.parse(text) as Backup;
+    const parsed = parseBackup(text);
+
+    // Reading fills in the saved suggestions the sample file leaves out.
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(parsed.state).toEqual({ advice: [], ...file.state });
+
+    // The checklist is left out: generated entries move with today's date.
+    restore(parsed, "replace");
+    expect(getSnapshot().trips).toEqual(file.state.trips);
+    expect(getSnapshot().items).toEqual(file.state.items);
+  });
 });

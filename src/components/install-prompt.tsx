@@ -74,7 +74,7 @@ export function InstallPrompt() {
         <p className="text-headline">Put Manifest on your home screen</p>
         <p className="mt-1 text-subheadline text-ink-soft">
           {iosHint
-            ? "Tap the share button, then “Add to Home Screen”. It opens instantly and works with no signal."
+            ? "Tap the share button, then “Add to Home Screen”. It opens instantly, works with no signal, and Safari stops clearing your trips after a week away. The Home Screen app starts empty: export a backup here first, then restore it in the app."
             : "It opens instantly, runs full screen, and works with no signal."}
         </p>
 

@@ -61,7 +61,7 @@ function entry(patch: Partial<ChecklistEntry>): ChecklistEntry {
   return { id: "c", tripId: "t1", kind: "task", label: "", done: false, createdAt: "2026-09-01T00:00:00Z", ...patch };
 }
 
-// The roaming task carries no flag id, as the store saves none: its title is what ties it to its finding.
+// The roaming task carries no flag id, saved before tasks kept their finding's id: its title is what ties it to its finding.
 const checklist = [
   entry({ id: "c1", label: "Needs a visa", sourceFlagId: "f1", generatedFrom: "compliance check", done: true }),
   entry({ id: "c2", label: "Roaming is dear", generatedFrom: "money check" }),

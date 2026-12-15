@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { guard, resetBudgets } from "./guard";
 
-const BUDGET = { limit: 3, windowMs: 60_000 };
+const BUDGET = { limit: 3, windowMs: 60_000, total: 100 };
 
 /** The app's own fetches always label the body as JSON; tests override it to check the rule. */
 function request(headers: Record<string, string>): Request {
@@ -14,7 +14,14 @@ function request(headers: Record<string, string>): Request {
 /** What a current browser sends for a fetch from the app's own page. */
 const FROM_THE_APP = { origin: "https://manifest.example", "sec-fetch-site": "same-origin" };
 
-beforeEach(() => resetBudgets());
+beforeEach(() => {
+  resetBudgets();
+  // Every refusal logs a line; the tests that care spy on it themselves.
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("who is allowed to spend the credits", () => {
   it("lets the app's own pages through", () => {
@@ -201,7 +208,7 @@ describe("how much one client may spend", () => {
   });
 
   it("opens the window again once it has passed", () => {
-    const tiny = { limit: 1, windowMs: 0 };
+    const tiny = { limit: 1, windowMs: 0, total: 100 };
     expect(guard(request(headers), "extract", tiny)).toBeUndefined();
     expect(guard(request(headers), "extract", tiny)).toBeUndefined();
   });
@@ -215,6 +222,71 @@ describe("how much one client may spend", () => {
       expect(guard(request(first), "extract", BUDGET)).toBeUndefined();
     }
     expect(guard(request(second), "extract", BUDGET)?.status).toBe(429);
+  });
+
+  it("stops everyone together at the route's total on one server copy", () => {
+    const five = { ...BUDGET, total: 5 };
+    for (let i = 1; i <= 5; i++) {
+      expect(guard(request({ ...headers, "x-forwarded-for": `198.51.100.${i}` }), "extract", five)).toBeUndefined();
+    }
+    const blocked = guard(request({ ...headers, "x-forwarded-for": "198.51.100.6" }), "extract", five);
+    expect(blocked?.status).toBe(429);
+    expect(blocked?.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("does not let one caller over its own limit use up everyone's total", () => {
+    const five = { ...BUDGET, total: 5 };
+    for (let i = 0; i < 10; i++) guard(request(headers), "extract", five);
+    for (const ip of ["198.51.100.1", "198.51.100.2"]) {
+      expect(guard(request({ ...headers, "x-forwarded-for": ip }), "extract", five)).toBeUndefined();
+    }
+    expect(guard(request({ ...headers, "x-forwarded-for": "198.51.100.3" }), "extract", five)?.status).toBe(429);
+  });
+
+  it("counts an IPv6 caller by the /64 block it was given", () => {
+    for (const address of ["2001:db8:1:2::a", "2001:db8:1:2:ffff::b", "2001:0db8:0001:0002::c"]) {
+      expect(guard(request({ ...headers, "x-forwarded-for": address }), "extract", BUDGET)).toBeUndefined();
+    }
+    expect(guard(request({ ...headers, "x-forwarded-for": "2001:db8:1:2::d" }), "extract", BUDGET)?.status).toBe(429);
+    expect(guard(request({ ...headers, "x-forwarded-for": "2001:db8:1:3::a" }), "extract", BUDGET)).toBeUndefined();
+  });
+
+  it("keeps an IPv4 address inside IPv6 whole", () => {
+    for (let i = 0; i < BUDGET.limit; i++) {
+      guard(request({ ...headers, "x-forwarded-for": "::ffff:203.0.113.9" }), "extract", BUDGET);
+    }
+    expect(guard(request({ ...headers, "x-forwarded-for": "::ffff:203.0.113.10" }), "extract", BUDGET)).toBeUndefined();
+  });
+});
+
+describe("what a refusal leaves in the log", () => {
+  const app = { origin: "https://manifest.example", "x-forwarded-for": "203.0.113.9" };
+
+  it("says which route turned a request away and why, and nothing about who sent it", () => {
+    const warn = vi.mocked(console.warn);
+    guard(request({ origin: "https://not-mine.example", "x-forwarded-for": "203.0.113.9" }), "extract", BUDGET);
+    guard(request({ ...app, "content-type": "text/plain" }), "extract", BUDGET);
+    for (let i = 0; i < BUDGET.limit; i++) guard(request(app), "advise", BUDGET);
+    guard(request(app), "advise", BUDGET);
+
+    expect(warn.mock.calls).toEqual([
+      ["guard-refused route=extract reason=origin"],
+      ["guard-refused route=extract reason=type"],
+      ["guard-refused route=advise reason=budget"],
+    ]);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/203\.0\.113\.9|not-mine\.example/);
+  });
+
+  it("logs nothing for a request it lets through", () => {
+    expect(guard(request(app), "extract", BUDGET)).toBeUndefined();
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it("names the total when that is what is full", () => {
+    const one = { ...BUDGET, total: 1 };
+    guard(request(app), "extract", one);
+    guard(request({ ...app, "x-forwarded-for": "198.51.100.4" }), "extract", one);
+    expect(vi.mocked(console.warn).mock.calls).toEqual([["guard-refused route=extract reason=total"]]);
   });
 });
 
@@ -231,8 +303,8 @@ describe("how much one client may spend", () => {
  */
 describe("the review's pairwise cases for the guard", () => {
   const BUDGETS = {
-    extract: { limit: 40, windowMs: 60_000 },
-    advise: { limit: 10, windowMs: 60_000 },
+    extract: { limit: 40, windowMs: 60_000, total: 120 },
+    advise: { limit: 10, windowMs: 60_000, total: 30 },
   };
   const CALLERS = {
     AppOrigin: { origin: "https://app.example" },

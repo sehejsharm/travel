@@ -43,17 +43,20 @@ export function verify(
 
         seen.add(key);
 
+        const name = cap(suggestion.name, MAX_NAME);
+        const city = suggestion.city ?? source?.city;
+
         return [
           {
             id: `${section.interestId}-${index}-${key.slice(0, 24)}`,
             interestId: section.interestId,
-            name: suggestion.name,
-            why: capWhy(suggestion.why),
-            place: placeFor(suggestion.name, suggestion.city ?? source?.city, request),
+            name,
+            why: cap(suggestion.why, MAX_WHY),
+            place: placeFor(name, city && cap(city, MAX_CITY), request),
             tier: source?.tier ?? "web",
             attribution: source?.attribution,
             url: source?.url,
-            priceHint: suggestion.priceHint ?? undefined,
+            priceHint: suggestion.priceHint === null ? undefined : cap(suggestion.priceHint, MAX_PRICE_HINT),
           },
         ];
       }),
@@ -109,12 +112,16 @@ export function fallbackSections(
  * what was asked for, and may be a planted web page steering the model.
  */
 const MAX_WHY = 240;
+/** A place's name, its city and a price note are a few words each. */
+const MAX_NAME = 120;
+const MAX_CITY = 80;
+const MAX_PRICE_HINT = 60;
 
 /** Cut back to the last whole word under the cap, and say it was cut. */
-function capWhy(why: string): string {
-  if (why.length <= MAX_WHY) return why;
-  const lastSpace = why.slice(0, MAX_WHY + 1).search(/\s\S*$/);
-  return `${why.slice(0, lastSpace > 0 ? lastSpace : MAX_WHY).trimEnd()}…`;
+function cap(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const lastSpace = text.slice(0, max + 1).search(/\s\S*$/);
+  return `${text.slice(0, lastSpace > 0 ? lastSpace : max).trimEnd()}…`;
 }
 
 /**

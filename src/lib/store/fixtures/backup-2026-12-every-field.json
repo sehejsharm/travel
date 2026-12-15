@@ -1,0 +1,157 @@
+{
+  "format": "manifest.backup",
+  "version": 1,
+  "exportedAt": "2026-12-15T14:50:40.975Z",
+  "state": {
+    "trips": [
+      {
+        "id": "t1",
+        "name": "Japan & Thailand",
+        "homeCountry": "IN",
+        "destinationCountries": [
+          "JP",
+          "TH"
+        ],
+        "startDate": "2026-10-14",
+        "endDate": "2026-10-28",
+        "datesTbd": false,
+        "budgetTarget": {
+          "amount": 250000,
+          "currency": "INR"
+        },
+        "purpose": "family",
+        "interests": [
+          "food",
+          "history"
+        ],
+        "dismissedPrompts": [
+          "budget"
+        ],
+        "accentHue": 198,
+        "legs": [
+          {
+            "id": "l1",
+            "countryCode": "JP",
+            "city": "Tokyo",
+            "startDate": "2026-10-14",
+            "endDate": "2026-10-21"
+          },
+          {
+            "id": "l2",
+            "countryCode": "TH",
+            "startDate": "2026-10-21",
+            "endDate": "2026-10-28"
+          }
+        ],
+        "travelers": [
+          {
+            "id": "p1",
+            "name": "Asha",
+            "passportCountry": "IN",
+            "passportExpiry": "2030-01-01",
+            "insuranceFrom": "2026-10-14",
+            "insuranceTo": "2026-10-28",
+            "originCountry": "DE",
+            "needsVisaHelp": true
+          }
+        ]
+      }
+    ],
+    "activeTripId": "t1",
+    "items": [
+      {
+        "id": "i1",
+        "tripId": "t1",
+        "title": "AI 306 DEL → NRT",
+        "category": "booking",
+        "bookingKind": "flight",
+        "source": "gmail",
+        "sourceRef": "msg-1",
+        "notes": "Window seat",
+        "place": {
+          "name": "Delhi",
+          "city": "Delhi",
+          "countryCode": "IN",
+          "airport": "DEL",
+          "point": {
+            "lat": 28.56,
+            "lng": 77.1
+          }
+        },
+        "arrivalPlace": {
+          "name": "Narita",
+          "countryCode": "JP",
+          "airport": "NRT"
+        },
+        "startsAt": "2026-10-14T21:00+05:30",
+        "endsAt": "2026-10-15T08:30+09:00",
+        "cost": {
+          "amount": 52400,
+          "currency": "INR"
+        },
+        "costStatus": "actual",
+        "confirmationCode": "ABC123",
+        "travelerName": "Asha",
+        "refundableUntil": "2026-10-01",
+        "confidence": 0.9,
+        "extractionMethod": "llm",
+        "createdAt": "2026-09-01T10:00:00Z",
+        "addedBy": "Asha"
+      }
+    ],
+    "checklist": [
+      {
+        "id": "c1",
+        "tripId": "t1",
+        "kind": "packing",
+        "label": "Rain jacket",
+        "detail": "Showers likely",
+        "generatedFrom": "weather",
+        "sourceFlagId": "f1",
+        "assigneeId": "p1",
+        "done": true,
+        "createdAt": "2026-09-01T10:00:00Z"
+      }
+    ],
+    "advice": [
+      {
+        "tripId": "t1",
+        "key": "tokyo|food",
+        "result": {
+          "destination": "Tokyo",
+          "countryCode": "JP",
+          "generatedAt": "2026-09-01T10:00:00Z",
+          "tiersUsed": [
+            "saved",
+            "web"
+          ],
+          "notes": [
+            "Places was not configured"
+          ],
+          "sections": [
+            {
+              "interestId": "food",
+              "suggestions": [
+                {
+                  "id": "s1",
+                  "interestId": "food",
+                  "name": "Fuunji",
+                  "why": "Tsukemen worth the queue",
+                  "place": {
+                    "name": "Fuunji",
+                    "city": "Tokyo",
+                    "countryCode": "JP"
+                  },
+                  "tier": "web",
+                  "attribution": "example.com",
+                  "url": "https://example.com",
+                  "priceHint": "¥1,100"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

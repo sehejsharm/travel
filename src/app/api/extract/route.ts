@@ -13,7 +13,7 @@ const MAX_IMAGE_CHARS = 5_600_000;
  * Filing a whole inbox is a burst of a few dozen, not hundreds. Generous
  * enough that nobody using the app ever meets it.
  */
-const BUDGET = { limit: 40, windowMs: 60_000 };
+const BUDGET = { limit: 40, windowMs: 60_000, total: 120 };
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 type ImageType = (typeof IMAGE_TYPES)[number];
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     image?: unknown;
   };
 
-  if (typeof source !== "string" || !(source in SOURCE_LABELS)) {
+  if (typeof source !== "string" || !Object.hasOwn(SOURCE_LABELS, source)) {
     return Response.json({ error: "Unknown source." }, { status: 400 });
   }
 
@@ -91,13 +91,15 @@ async function extractImage(image: unknown, source: SourceKind) {
     const result = await extractFromImage(data, mediaType as ImageType, { text: "", source });
 
     // With a key set, nothing back means the model call failed, which is
-    // worth trying again; only a missing key is about the server's setup.
+    // worth trying again; only a missing key is about the server's setup, and
+    // that detail goes to the server log, not to whoever asked.
     if (!result) {
+      if (!hasCredentials()) console.warn("paid-alert Image extraction skipped: no Anthropic key is set.");
       return Response.json(
         {
           error: hasCredentials()
             ? "Could not read that screenshot just now. Try again in a minute, or paste the text instead."
-            : "Reading images needs an ANTHROPIC_API_KEY on the server. Paste the text instead and it will still work.",
+            : "Reading screenshots is not available right now. Paste the text instead and it will still work.",
         },
         { status: 503 },
       );

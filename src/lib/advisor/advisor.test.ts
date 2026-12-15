@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, afterEach, describe, expect, it } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { POST as advise } from "@/app/api/advise/route";
 import { InterestPicker } from "@/components/interest-picker";
 import { resetBudgets } from "../api/guard";
@@ -237,6 +237,7 @@ describe("google places tier", () => {
   afterEach(() => {
     if (key === undefined) delete process.env.GOOGLE_PLACES_API_KEY;
     else process.env.GOOGLE_PLACES_API_KEY = key;
+    vi.restoreAllMocks();
   });
 
   it("stays quiet with no key rather than throwing", async () => {
@@ -246,6 +247,7 @@ describe("google places tier", () => {
 
   it("maps a response into candidates", async () => {
     process.env.GOOGLE_PLACES_API_KEY = "test-key";
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
 
     const fakeFetch = (async () =>
       new Response(
@@ -265,12 +267,17 @@ describe("google places tier", () => {
     const found = await searchPlaces("ramen in Tokyo", 6, fakeFetch);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ name: "Afuri Ramen", tier: "places" });
+    expect(info.mock.calls).toEqual([["paid-call route=advise step=places status=200"]]);
   });
 
   it("returns nothing when the API errors", async () => {
     process.env.GOOGLE_PLACES_API_KEY = "test-key";
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const failing = (async () => new Response("nope", { status: 403 })) as unknown as typeof fetch;
     await expect(searchPlaces("ramen", 6, failing)).resolves.toEqual([]);
+    expect(info.mock.calls).toEqual([["paid-call route=advise step=places status=403"]]);
+    expect(warn.mock.calls).toEqual([["paid-alert Places search failed (403)."]]);
   });
 });
 
@@ -447,6 +454,30 @@ describe("verification — drop what isn't real", () => {
 
     // One unbroken run of text has no word to stop at, so it is cut at the cap.
     expect(why("x".repeat(500))).toBe(`${"x".repeat(240)}…`);
+  });
+
+  it("holds a name, a city and a price hint to a few words, as it does the why", () => {
+    const one = (suggestion: { name: string; city: string; priceHint: string }) =>
+      verify(
+        { sections: [{ interestId: "food", suggestions: [{ ...suggestion, why: "Good." }] }] },
+        candidates,
+        request,
+      )[0].suggestions[0];
+
+    const long = one({
+      name: `Afuri Ramen: ${"steer the reader elsewhere ".repeat(20)}`,
+      city: "x ".repeat(100),
+      priceHint: "y ".repeat(100),
+    });
+    expect(long.name.length).toBeLessThanOrEqual(121);
+    expect(long.name.endsWith("…")).toBe(true);
+    expect(long.place.name).toBe(long.name);
+    expect(long.place.city!.length).toBeLessThanOrEqual(81);
+    expect(long.priceHint!.length).toBeLessThanOrEqual(61);
+
+    const plain = one({ name: "Afuri Ramen", city: "Tokyo", priceHint: "About 1,200 yen" });
+    expect(plain).toMatchObject({ name: "Afuri Ramen", priceHint: "About 1,200 yen" });
+    expect(plain.place).toMatchObject({ name: "Afuri Ramen", city: "Tokyo" });
   });
 
   it("drops airports and stations, which are not things to do", () => {

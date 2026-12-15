@@ -43,6 +43,28 @@ export function backupFilename(now = new Date()): string {
   return `manifest-backup-${now.toISOString().slice(0, 10)}.json`;
 }
 
+/**
+ * When this device last saved a backup file. Device-only: kept beside the
+ * trips rather than in them, so a restore never changes it.
+ */
+const LAST_BACKUP_KEY = "manifest.backup.last";
+
+export function lastBackupAt(): string | undefined {
+  try {
+    return window.localStorage.getItem(LAST_BACKUP_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function noteBackup(now = new Date()): void {
+  try {
+    window.localStorage.setItem(LAST_BACKUP_KEY, now.toISOString());
+  } catch {
+    // Storage blocked: the date is just not remembered.
+  }
+}
+
 /** Why a file of this size cannot be a backup, or nothing when it can. */
 export function backupSizeError(bytes: number): string | undefined {
   if (bytes <= MAX_BACKUP_BYTES) return undefined;
@@ -52,9 +74,11 @@ export function backupSizeError(bytes: number): string | undefined {
 export type RestoreMode = "merge" | "replace";
 
 /**
- * Merging is the default because restoring onto a phone that already has a
- * trip on it should not silently eat that trip. Ids collide only if they came
- * from the same device, in which case the backup's copy is the newer one.
+ * Merging is the default so that restoring onto a phone with a trip on it
+ * never eats that trip. Where the file and the device hold the same record,
+ * the device's copy stays, because it is the one in use and a file restored to
+ * get one thing back is usually older. Only what the device is missing is
+ * added, and the trip open on the device stays open.
  */
 export function restore(backup: Backup, mode: RestoreMode): void {
   if (mode === "replace") {
@@ -69,9 +93,8 @@ export function restore(backup: Backup, mode: RestoreMode): void {
     items: mergeById(current.items, backup.state.items),
     checklist: mergeById(current.checklist, backup.state.checklist),
     advice: mergeAdvice(current.advice ?? [], backup.state.advice ?? []),
-    activeTripId: backup.state.activeTripId || current.activeTripId,
-    // Merging keeps what is on the device, including someone out on their own,
-    // for as long as the merged trip still has them in a group (see tidy()).
+    activeTripId: current.activeTripId || backup.state.activeTripId,
+    // Merging keeps what is on the device, including someone out on their own.
     divert: current.divert,
   };
 
@@ -80,7 +103,7 @@ export function restore(backup: Backup, mode: RestoreMode): void {
 
 function mergeById<T extends { id: string }>(current: T[], incoming: T[]): T[] {
   const byId = new Map(current.map((entry) => [entry.id, entry]));
-  for (const entry of incoming) byId.set(entry.id, entry);
+  for (const entry of incoming) if (!byId.has(entry.id)) byId.set(entry.id, entry);
   return [...byId.values()];
 }
 
@@ -91,6 +114,6 @@ function mergeById<T extends { id: string }>(current: T[], incoming: T[]): T[] {
 function mergeAdvice(current: CachedAdvice[], incoming: CachedAdvice[]): CachedAdvice[] {
   const question = (entry: CachedAdvice) => JSON.stringify([entry.tripId, entry.key]);
   const byQuestion = new Map(current.map((entry) => [question(entry), entry]));
-  for (const entry of incoming) byQuestion.set(question(entry), entry);
+  for (const entry of incoming) if (!byQuestion.has(question(entry))) byQuestion.set(question(entry), entry);
   return [...byQuestion.values()];
 }

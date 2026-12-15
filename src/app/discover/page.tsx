@@ -28,6 +28,7 @@ import {
   shownSections,
 } from "@/lib/advisor/calendar";
 import { getInterest } from "@/lib/advisor/interests";
+import { requestAdvice, searchNotice, type SearchProblem } from "@/lib/advisor/request";
 import { getPurpose } from "@/lib/trip-purpose";
 import {
   TIER_LABELS,
@@ -77,28 +78,12 @@ const TIER_CHIPS: Record<SourceTier, string> = {
 const CALENDAR_NOTE =
   "The festivals and days off on your dates come from Manifest's calendar, on this device. Nothing was searched for them.";
 
-/**
- * In place of the advise route's "nothing came back" (a 503) when the calendar
- * has listed something: that answer is about the search, not about the
- * festivals and days off below it.
- */
-const SEARCH_EMPTY_NOTE =
-  "The search found nothing it could verify, so what is below comes from Manifest’s calendar only. File a few places you like, then look again.";
-
-/** What went wrong with the search, and the route's status, when it answered at all. */
-interface SearchProblem {
-  message: string;
-  status?: number;
-  /** The owner switched the paid search off; its own message says so. */
-  paused?: boolean;
-}
-
 export default function DiscoverScreen() {
   const { state, trip, items, hydrated } = useTripView();
   const [destination, setDestination] = useState("");
   const [draftInterests, setDraftInterests] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<SearchProblem>();
+  const [problem, setProblem] = useState<SearchProblem>();
   const [fresh, setFresh] = useState<AdviceResult>();
   const [mappedId, setMappedId] = useState<string>();
   // The calendar countries whose fetch has finished, joined. If they are
@@ -155,8 +140,7 @@ export default function DiscoverScreen() {
   const typed = destination.trim().toLowerCase();
   const elsewhere = typed !== "" && typed !== defaultDestination(trip, items).toLowerCase();
   const advice = fresh ?? cachedAdvice(state, trip.id, adviceKey(where, interests));
-  // The search found nothing: a note with the one thing to do, not a failure.
-  const searchEmpty = error?.status === 503 && !advice;
+  const notice = searchNotice(problem, { advice: Boolean(advice), calendar: fromCalendar });
   const filedTitles = new Set(items.map((item) => item.title.trim().toLowerCase()));
   // Links out cost nothing, so they show whether or not the search has run.
   // A country's own name is the country, not a city: "Malaysia" would match Malé.
@@ -258,46 +242,20 @@ export default function DiscoverScreen() {
     if (!trip) return;
 
     setLoading(true);
-    setError(undefined);
+    setProblem(undefined);
 
     // The trip view loads the calendar already. Asking again retries a country
     // that could not load offline; the search does not wait for it.
     void loadHolidays(calendarCountries(trip, items));
 
-    try {
-      const response = await fetch("/api/advise", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          destination: where,
-          countryCode: trip.destinationCountries?.[0],
-          interests: picked,
-          alreadyFiled: items.flatMap((item) =>
-            [item.title, item.place?.name].filter((value): value is string => Boolean(value)),
-          ),
-          saved: items
-            .filter((item) => item.place)
-            .map((item) => ({
-              name: item.place!.name,
-              detail: item.notes,
-              city: item.place!.city,
-            })),
-        }),
-      });
-
-      const payload = await response.json();
-      if (!response.ok) {
-        setError({ message: payload?.error ?? "That did not work.", status: response.status, paused: payload?.paused === true });
-        return;
-      }
-
-      setFresh(payload as AdviceResult);
-      cacheAdvice(trip.id, adviceKey(where, picked), payload as AdviceResult);
-    } catch (problem) {
-      setError({ message: problem instanceof Error ? problem.message : "That did not work." });
-    } finally {
-      setLoading(false);
+    const outcome = await requestAdvice(trip, items, where, picked);
+    if (outcome.kind === "advice") {
+      setFresh(outcome.advice);
+      cacheAdvice(trip.id, adviceKey(where, picked), outcome.advice);
+    } else {
+      setProblem(outcome);
     }
+    setLoading(false);
   }
 
   return (
@@ -421,22 +379,24 @@ export default function DiscoverScreen() {
         )}
       </Card>
 
-      {error && !searchEmpty && (
-        <div className="status-critical rounded-card bg-critical-soft p-4 text-subheadline text-critical">{error.message}</div>
+      {notice?.tone === "critical" && (
+        <div className="status-critical rounded-card bg-critical-soft p-4 text-subheadline text-critical">{notice.text}</div>
       )}
 
-      {searchEmpty && (
+      {notice?.tone === "soft" && (
         <Card className="p-4">
-          <p className="text-subheadline text-ink-soft">{fromCalendar && !error.paused ? SEARCH_EMPTY_NOTE : error.message}</p>
-          <Link href="/add" className={`${BORDERLESS_BUTTON_CLASSES} -ml-3 mt-1`}>
-            Add a place
-          </Link>
+          <p className="text-subheadline text-ink-soft">{notice.text}</p>
+          {notice.addPlace && (
+            <Link href="/add" className={`${BORDERLESS_BUTTON_CLASSES} -ml-3 mt-1`}>
+              Add a place
+            </Link>
+          )}
         </Card>
       )}
 
       {loading && !advice && <LoadingSections count={interests.length} />}
 
-      {!advice && !loading && !error && (
+      {!advice && !loading && !problem && (
         // The search card's own button above is the action that fills this, so
         // the note does not repeat it.
         <Card className="p-5 text-center">
@@ -521,6 +481,7 @@ export default function DiscoverScreen() {
                             tripId={trip.id}
                             mapped={suggestion.id === mapped?.id}
                             onMap={() => setMappedId(suggestion.id)}
+                            alreadyFiled={filedTitles.has(suggestion.name.trim().toLowerCase())}
                           />
                         </li>
                       ))}
@@ -663,14 +624,17 @@ function SuggestionCard({
   tripId,
   mapped,
   onMap,
+  alreadyFiled,
 }: {
   suggestion: Suggestion;
   tripId: string;
   /** Whether the map beside the list shows this one. */
   mapped: boolean;
   onMap: () => void;
+  alreadyFiled: boolean;
 }) {
   const [filed, setFiled] = useState(false);
+  const done = filed || alreadyFiled;
   const sourceUrl = httpsOnly(suggestion.url);
 
   function file() {
@@ -718,10 +682,10 @@ function SuggestionCard({
           <button
             type="button"
             onClick={file}
-            disabled={filed}
-            className={filed ? FILED_BUTTON_CLASSES : SECONDARY_BUTTON_CLASSES}
+            disabled={done}
+            className={done ? FILED_BUTTON_CLASSES : SECONDARY_BUTTON_CLASSES}
           >
-            {filed ? "Filed ✓" : "Add to trip"}
+            {done ? "Filed ✓" : "Add to trip"}
           </button>
 
           <a

@@ -16,7 +16,7 @@ import { PRIMARY_BUTTON_CLASSES } from "@/components/styles";
 import { Card, Chip, EmptyState, ScreenSkeleton, SectionTitle } from "@/components/ui";
 import type { TripItem } from "@/lib/domain/types";
 import { formatMoney } from "@/lib/reference/fx";
-import { readiness } from "@/lib/readiness";
+import { readiness } from "@/lib/checklists";
 import { daysBetween, formatDay, formatTime, rollUpBudget } from "@/lib/rules";
 import { useTripView } from "@/lib/store/use-store";
 import { tripCalendar } from "@/lib/trip-calendar";

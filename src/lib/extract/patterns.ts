@@ -1,18 +1,9 @@
-import { readAmount } from "../amount";
+import { CURRENCY_CODE, CURRENCY_SIGN, readMoney } from "../amount";
 import type { Money } from "../domain/types";
 
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
   jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
-};
-
-const CURRENCY_BY_SYMBOL: Record<string, string> = {
-  "₹": "INR",
-  $: "USD",
-  "¥": "JPY",
-  "€": "EUR",
-  "£": "GBP",
-  "฿": "THB",
 };
 
 export function offsetSuffix(offsetHours: number): string {
@@ -141,13 +132,15 @@ export function toIso(found: FoundDate, offsetHours?: number): string {
 // line starting "2 adults" is not read as €2.
 const GAP = String.raw`[ \u00a0\u202f]`;
 const AMOUNT = String.raw`(?<![\d.,]|\d${GAP})(?<amount>\d{1,3}(?:${GAP}\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d(?:[\d.,]*\d)?)`;
-const SYMBOL = "(?<mark>[₹$¥€£฿])";
-const CODE = "(?<mark>INR|USD|JPY|EUR|GBP|THB|AED|SGD|AUD|IDR|VND|NPR)";
+const SYMBOL = `(?<mark>${CURRENCY_SIGN})`;
+const CODE = `(?<mark>${CURRENCY_CODE})`;
 const SPACE = String.raw`[^\S\r\n]?`;
 
 // Written before the amount first, then after it, as much of Europe writes it.
+// A sign glued to the number before it belongs to that number, so
+// "50.000₫ 2 nights" is not read as ₫2.
 const MONEY = [
-  new RegExp(`${SYMBOL}${SPACE}${AMOUNT}`),
+  new RegExp(String.raw`(?<!\d)${SYMBOL}${SPACE}${AMOUNT}`),
   new RegExp(String.raw`\b${CODE}${SPACE}${AMOUNT}`, "i"),
   new RegExp(`${AMOUNT}${SPACE}${SYMBOL}`),
   new RegExp(String.raw`${AMOUNT}${SPACE}${CODE}\b`, "i"),
@@ -158,10 +151,8 @@ export function findMoney(text: string): Money | undefined {
     const { mark, amount } = text.match(pattern)?.groups ?? {};
     if (!mark) continue;
 
-    const value = readAmount(amount.replace(/\s/g, ""));
-    if (Number.isFinite(value)) {
-      return { amount: value, currency: CURRENCY_BY_SYMBOL[mark] ?? mark.toUpperCase() };
-    }
+    const { amount: value, currency } = readMoney(amount.replace(/\s/g, ""), mark);
+    if (Number.isFinite(value) && currency) return { amount: value, currency };
   }
 
   return undefined;

@@ -21,11 +21,12 @@ vi.mock("react", async (original) => {
   };
 });
 
-const stored: { copy?: string; paused: boolean } = { paused: false };
+const stored: { copy?: string; paused: boolean; failed: boolean } = { paused: false, failed: false };
 vi.mock("@/lib/store/state", () => ({
   subscribe: () => () => undefined,
   unreadableCopy: () => stored.copy,
   savingPaused: () => stored.paused,
+  saveFailed: () => stored.failed,
   discardUnreadableCopy: vi.fn(),
 }));
 vi.mock("@/lib/download", () => ({ download: vi.fn() }));
@@ -41,7 +42,7 @@ vi.mock("./form", async (original) => {
   return { ...form, PrimaryButton: pressable(form.PrimaryButton), BorderlessButton: pressable(form.BorderlessButton) };
 });
 
-const { RecoveryNotice } = await import("./recovery-notice");
+const { RecoveryNotice, SaveFailedNotice } = await import("./recovery-notice");
 const { discardUnreadableCopy } = await import("@/lib/store/state");
 const { download } = await import("@/lib/download");
 
@@ -51,6 +52,7 @@ beforeEach(() => {
   client.on = true;
   stored.copy = '{"trips":[{"id":"t1","name":"Japan"';
   stored.paused = false;
+  stored.failed = false;
   vi.mocked(download).mockClear();
   vi.mocked(discardUnreadableCopy).mockClear();
 });
@@ -101,5 +103,28 @@ describe("the recovery notice", () => {
 
     expect(html).toContain("Nothing you change is being saved until you download this copy and remove it.");
     expect(html).toContain("That includes a backup restored with Replace everything.");
+  });
+});
+
+describe("the notice of a save the browser refused", () => {
+  const showFailed = () => renderToStaticMarkup(createElement(SaveFailedNotice));
+
+  it("says what is on screen is not saved here, and links to the backup", () => {
+    stored.failed = true;
+    const html = showFailed();
+
+    expect(html).toMatch(/^<p role="alert" class="status-critical [^"]*">Not saved on this device: /);
+    expect(html).toMatch(/<a [^>]*href="\/more#this-device"[^>]*>export a backup now<\/a>\.<\/p>$/);
+  });
+
+  it("draws nothing while saves go through", () => {
+    expect(showFailed()).toBe("");
+  });
+
+  it("draws nothing on the server, so hydration matches", () => {
+    stored.failed = true;
+    client.on = false;
+
+    expect(showFailed()).toBe("");
   });
 });

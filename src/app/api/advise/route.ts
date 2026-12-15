@@ -17,7 +17,7 @@ const VALID_INTERESTS = new Set(INTERESTS.map((interest) => interest.id));
  * Advice is the expensive call — it runs a web search before it writes — and
  * answers are cached per destination, so a real session asks for very few.
  */
-const BUDGET = { limit: 10, windowMs: 60_000 };
+const BUDGET = { limit: 10, windowMs: 60_000, total: 30 };
 
 export async function POST(request: Request) {
   const blocked = guard(request, "advise", BUDGET);
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   const result = await advise({
     destination: destination.trim(),
-    countryCode: typeof countryCode === "string" ? countryCode : undefined,
+    countryCode: typeof countryCode === "string" && /^[A-Z]{2}$/.test(countryCode) ? countryCode : undefined,
     interests: wanted.slice(0, MAX_INTERESTS),
     alreadyFiled: Array.isArray(alreadyFiled)
       ? alreadyFiled.filter((title): title is string => typeof title === "string").slice(0, MAX_FILED)

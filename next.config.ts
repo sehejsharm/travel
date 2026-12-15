@@ -58,6 +58,10 @@ const SECURITY_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Nothing frames Manifest. The TWA and the Capacitor shell are not frames.
   { key: "X-Frame-Options", value: "DENY" },
+  // Another site that opens Manifest in a pop-up gets no handle on its window.
+  // Nothing here reads window.opener: links open with noopener, and the store
+  // listing with noreferrer.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   {
     // Off: what the app never asks for. The Add tab's camera is a file input
     // with `capture`, which opens the system camera and needs no permission,
@@ -81,6 +85,9 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   // Says nothing a visitor needs, and names the framework to anyone probing.
   poweredByHeader: false,
+  // No screen uses next/image, so Next's image optimiser (and sharp behind it)
+  // is off: /_next/image answers nothing, whatever an advisory says of it.
+  images: { unoptimized: true },
 
   async headers() {
     return [

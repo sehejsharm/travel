@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Mark } from "./mark";
+import { SaveFailedNotice } from "./recovery-notice";
 import { TripSwitcher } from "./trip-switcher";
 
 interface Tab {
@@ -297,6 +298,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           // The skip link lands here; a ring round the whole screen would only get in the way.
           className="animate-page pb-safe mx-auto w-full max-w-3xl flex-1 px-5 pt-5 outline-none lg:max-w-4xl lg:px-10 lg:pt-10 lg:pb-16"
         >
+          <SaveFailedNotice />
           {children}
         </main>
 

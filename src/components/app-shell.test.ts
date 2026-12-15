@@ -55,6 +55,11 @@ vi.mock("@/lib/store/use-store", async (original) => ({
   }),
 }));
 
+// A marker in place of the notice, so a test can see where the shell puts it.
+vi.mock("./recovery-notice", () => ({
+  SaveFailedNotice: () => createElement("p", { id: "save-failed" }),
+}));
+
 const { AppShell } = await import("./app-shell");
 
 function shell(pathname: string): string {
@@ -145,5 +150,13 @@ describe("the phone header's More", () => {
     expect(more).toMatch(/<\/svg>More<\/a>$/);
     expect(more).not.toContain("aria-label");
     expect(more).toContain("min-h-11");
+  });
+});
+
+describe("the notice of a refused save", () => {
+  it("comes first on the screen, whichever screen it is", () => {
+    for (const pathname of ["/", "/more"]) {
+      expect(shell(pathname), pathname).toMatch(/<main [^>]*><p id="save-failed"><\/p><p>screen<\/p><\/main>/);
+    }
   });
 });

@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * The SDK is replaced, so nothing is sent anywhere and nothing is spent: the
- * model's answer is whatever a test puts in `model.answer`, and `model.calls`
- * counts how often it was asked.
+ * model's answer is whatever a test puts in `model.answer`, `model.calls`
+ * counts how often it was asked, and `model.sent` keeps what it was asked.
  */
-const model = vi.hoisted(() => ({ calls: 0, answer: undefined as unknown }));
+const model = vi.hoisted(() => ({
+  calls: 0,
+  answer: undefined as unknown,
+  sent: [] as { max_tokens?: number }[],
+}));
 vi.mock("@anthropic-ai/sdk", () => {
   class APIError extends Error {}
   return {
@@ -14,9 +18,14 @@ vi.mock("@anthropic-ai/sdk", () => {
       static AuthenticationError = class extends APIError {};
       static RateLimitError = class extends APIError {};
       messages = {
-        parse: async () => {
+        parse: async (params: { max_tokens?: number }) => {
           model.calls += 1;
-          return { parsed_output: model.answer };
+          model.sent.push(params);
+          return {
+            parsed_output: model.answer,
+            model: "claude-opus-5",
+            usage: { input_tokens: 1834, output_tokens: 912 },
+          };
         },
       };
     },
@@ -51,12 +60,14 @@ describe("the model pass", () => {
     process.env.ANTHROPIC_API_KEY = "not-a-real-key";
     model.calls = 0;
     model.answer = READING;
+    model.sent = [];
   });
   afterEach(() => {
     for (const key of keys) {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
     }
+    vi.restoreAllMocks();
   });
 
   it("keeps the free text it returns to a title's and a note's length", async () => {
@@ -86,6 +97,37 @@ describe("the model pass", () => {
 
     expect(result?.draft.title).toBe("Hotel Gracery");
     expect(result?.draft.notes).toBe("Late check-in arranged.");
+  });
+
+  it("asks for at most 4,000 tokens, for a screenshot or pasted text", async () => {
+    await extractFromImage("aGVsbG8=", "image/jpeg", { text: "", source: "screenshot" });
+    await extractWithLlm({ text: "a booking", source: "manual" }, "Vague.");
+
+    expect(model.sent.map((params) => params.max_tokens)).toEqual([4000, 4000]);
+  });
+
+  it("logs the counts of each call that came back, and never what was sent", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const text = "Booking ref QX7Z, Hotel Gracery, 2 nights";
+
+    await extractFromImage("aGVsbG8=", "image/jpeg", { text: "", source: "screenshot" });
+    await extractWithLlm({ text, source: "manual" }, "Vague.");
+
+    expect(info.mock.calls).toEqual([
+      ["paid-call route=extract step=image model=claude-opus-5 in=1834 out=912 searches=0"],
+      ["paid-call route=extract step=text model=claude-opus-5 in=1834 out=912 searches=0"],
+    ]);
+    expect(JSON.stringify(info.mock.calls)).not.toContain("QX7Z");
+    expect(JSON.stringify(info.mock.calls)).not.toContain("aGVsbG8=");
+  });
+
+  it("sets no price status when the price came with no currency", async () => {
+    model.answer = { ...READING, costAmount: 120, costCurrency: null };
+
+    const { draft } = (await extractWithLlm({ text: "a booking", source: "manual" }, "Vague."))!;
+
+    expect(draft.cost).toBeUndefined();
+    expect(draft.costStatus).toBeUndefined();
   });
 
   it("asks nothing, key or not, while paid features are switched off", async () => {

@@ -13,10 +13,13 @@ const LEGACY = "manifest.state.v1";
 
 let storage: Map<string, string>;
 let refuse: (key: string) => boolean;
+/** The window's event handlers, so a test can fire another tab's save. */
+let heard: Map<string, (event: { key: string | null }) => void>;
 
 beforeEach(() => {
   storage = new Map();
   refuse = () => false;
+  heard = new Map();
   vi.stubGlobal("window", {
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -26,6 +29,8 @@ beforeEach(() => {
       },
       removeItem: (key: string) => void storage.delete(key),
     },
+    addEventListener: (type: string, fn: (event: { key: string | null }) => void) => void heard.set(type, fn),
+    removeEventListener: (type: string) => void heard.delete(type),
   });
 });
 
@@ -233,5 +238,140 @@ describe("stored text that cannot be opened", () => {
     expect(store.getSnapshot().trips).toHaveLength(1);
     expect(storage.has(RESCUE)).toBe(false);
     expect(store.unreadableCopy()).toBeUndefined();
+  });
+});
+
+/*
+ * Each freshStore() is another open copy of the app on the same storage, as a
+ * second tab or the installed app beside a browser tab is. The browser tells
+ * only the other copies of a save, which the tests do by hand.
+ */
+describe("two open copies of the app", () => {
+  const PERU = { ...WEEKEND, name: "Peru" };
+  const names = (store: { getSnapshot: () => { trips: Trip[] } }) =>
+    store.getSnapshot().trips.map((trip) => trip.name);
+
+  it("keeps the other copy's new trip when this copy saves next", async () => {
+    stored(japan());
+    const tabB = await freshStore();
+    tabB.subscribe(() => undefined);
+    expect(names(tabB)).toEqual(["Japan"]);
+
+    const tabA = await freshStore();
+    tabA.createTrip(PERU);
+    heard.get("storage")?.({ key: KEY });
+    tabB.dismissPrompt("t1", "budget");
+
+    expect(storedTripNames()).toEqual(["Japan", "Peru"]);
+  });
+
+  it("tells this copy's screens when the other copy saves", async () => {
+    stored(japan());
+    const tabB = await freshStore();
+    const listener = vi.fn();
+    tabB.subscribe(listener);
+    tabB.getSnapshot();
+
+    const tabA = await freshStore();
+    tabA.createTrip(PERU);
+    heard.get("storage")?.({ key: KEY });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(names(tabB)).toEqual(["Japan", "Peru"]);
+  });
+
+  it("stays on its own open trip, unless the other copy deleted it", async () => {
+    stored(japan());
+    const tabB = await freshStore();
+    tabB.subscribe(() => undefined);
+    tabB.getSnapshot();
+
+    const tabA = await freshStore();
+    const peru = tabA.createTrip(PERU);
+    heard.get("storage")?.({ key: KEY });
+    expect(names(tabB)).toEqual(["Japan", "Peru"]);
+    expect(tabB.getSnapshot().activeTripId).toBe("t1");
+
+    tabA.deleteTrip("t1");
+    heard.get("storage")?.({ key: KEY });
+    expect(tabB.getSnapshot().activeTripId).toBe(peru);
+  });
+
+  it("ignores another key being saved, such as the theme", async () => {
+    stored(japan());
+    const tabB = await freshStore();
+    tabB.subscribe(() => undefined);
+    const before = tabB.getSnapshot();
+
+    storage.set("manifest.theme", "dark");
+    heard.get("storage")?.({ key: "manifest.theme" });
+
+    expect(tabB.getSnapshot()).toBe(before);
+  });
+
+  it("follows the other copy clearing storage", async () => {
+    stored(japan());
+    const tabB = await freshStore();
+    tabB.subscribe(() => undefined);
+    expect(names(tabB)).toEqual(["Japan"]);
+
+    storage.clear();
+    heard.get("storage")?.({ key: null });
+
+    expect(names(tabB)).toEqual([]);
+  });
+
+  it("stops listening once the last screen unsubscribes", async () => {
+    const store = await freshStore();
+    const first = store.subscribe(() => undefined);
+    const second = store.subscribe(() => undefined);
+    expect(heard.has("storage")).toBe(true);
+
+    first();
+    expect(heard.has("storage")).toBe(true);
+    second();
+    expect(heard.has("storage")).toBe(false);
+  });
+});
+
+describe("a save the browser refuses", () => {
+  it("is said until a save goes through", async () => {
+    stored(japan());
+    refuse = (key) => key === KEY;
+    const store = await freshStore();
+
+    store.createTrip(WEEKEND);
+    expect(store.saveFailed()).toBe(true);
+    expect(storedTripNames()).toEqual(["Japan"]);
+
+    refuse = () => false;
+    store.createTrip(WEEKEND);
+    expect(store.saveFailed()).toBe(false);
+  });
+
+  it("is not said while saving is paused to protect unreadable trips", async () => {
+    storage.set(KEY, "not json");
+    refuse = (key) => key === RESCUE;
+    const store = await freshStore();
+
+    store.createTrip(WEEKEND);
+    expect(store.savingPaused()).toBe(true);
+    expect(store.saveFailed()).toBe(false);
+  });
+
+  it("is no longer said once this copy takes in the other copy's save", async () => {
+    stored(japan());
+    refuse = (key) => key === KEY;
+    const tabB = await freshStore();
+    tabB.subscribe(() => undefined);
+    tabB.createTrip(WEEKEND);
+    expect(tabB.saveFailed()).toBe(true);
+
+    refuse = () => false;
+    const tabA = await freshStore();
+    tabA.createTrip({ ...WEEKEND, name: "Peru" });
+    heard.get("storage")?.({ key: KEY });
+
+    expect(tabB.saveFailed()).toBe(false);
   });
 });

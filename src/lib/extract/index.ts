@@ -30,14 +30,14 @@ export async function extract(input: ExtractionInput): Promise<ExtractionResult>
   const escalated = await extractWithLlm(prepared, reason);
   if (escalated) return { ...escalated, link };
 
+  // A missing key is the server's setup, so it goes to the log, not the reply.
+  if (!paidFeaturesOff() && !hasCredentials()) console.warn("paid-alert Extraction skipped: no Anthropic key is set.");
   return {
     ...cheap,
     link,
     escalationReason: paidFeaturesOff()
       ? `${reason} Reading with the model is paused, so nothing was escalated.`
-      : hasCredentials()
-        ? `${reason} Model pass unavailable. Review the fields below.`
-        : `${reason} No API key set, so nothing was escalated.`,
+      : `${reason} Model pass unavailable. Review the fields below.`,
   };
 }
 

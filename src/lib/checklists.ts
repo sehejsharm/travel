@@ -1,4 +1,4 @@
-import type { Flag, Trip, TripItem } from "./domain/types";
+import type { Flag, FlagSeverity, Trip, TripItem } from "./domain/types";
 import { weatherFor } from "./reference/climate";
 import { getCountry } from "./reference/countries";
 import { affected, daysBetween, destinationCountries, nameList, originGroups } from "./rules/shared";
@@ -16,6 +16,10 @@ export interface ChecklistEntry {
   generatedFrom?: string;
   /** The check this came from, so ticking it can settle that check. */
   sourceFlagId?: string;
+  /** How much of that check there was when it was ticked, so more opens it again. */
+  sourceAmount?: number;
+  /** How serious that check was when it was ticked, so a worse one opens it again. */
+  sourceSeverity?: FlagSeverity;
   assigneeId?: string;
   done: boolean;
   createdAt: string;
@@ -23,7 +27,7 @@ export interface ChecklistEntry {
 
 export type GeneratedEntry = Pick<
   ChecklistEntry,
-  "label" | "detail" | "generatedFrom" | "sourceFlagId"
+  "label" | "detail" | "generatedFrom" | "sourceFlagId" | "sourceAmount" | "sourceSeverity"
 >;
 
 const BASE_PACKING: GeneratedEntry[] = [
@@ -149,27 +153,238 @@ export function purposeTasks(trip: Trip): GeneratedEntry[] {
 }
 
 export function generateTasks(flags: Flag[]): GeneratedEntry[] {
-  const actionable = flags.filter(
-    (flag) =>
-      flag.severity !== "info" &&
-      (flag.category === "compliance" || flag.category === "money" || flag.category === "conflict"),
-  );
-
   return dedupe(
-    actionable.map((flag) => ({
+    flags.filter(needsAction).map((flag) => ({
       label: flag.title,
       detail: flag.detail,
       generatedFrom: `${flag.category} check`,
       sourceFlagId: flag.id,
+      sourceAmount: flag.amount,
+      sourceSeverity: flag.severity,
     })),
+    // By id, not title: two travellers' "Singapore: SG Arrival Card" are two
+    // findings, and each needs its own tick box.
+    (entry) => entry.sourceFlagId!,
   );
 }
 
-function dedupe(entries: GeneratedEntry[]): GeneratedEntry[] {
+function dedupe(
+  entries: GeneratedEntry[],
+  key: (entry: GeneratedEntry) => string = (entry) => entry.label,
+): GeneratedEntry[] {
   const seen = new Set<string>();
   return entries.filter((entry) => {
-    if (seen.has(entry.label)) return false;
-    seen.add(entry.label);
+    if (seen.has(key(entry))) return false;
+    seen.add(key(entry));
     return true;
   });
+}
+
+/* ------------------------------------------- findings and their tasks */
+
+/** The one meaning of "needs action": every finding above info is work, and has a task. */
+function needsAction(flag: Flag): boolean {
+  return flag.severity !== "info";
+}
+
+const RANK: Record<FlagSeverity, number> = { info: 0, warning: 1, critical: 2 };
+
+/**
+ * Whether a task is the one for a finding, given as the task the finding
+ * makes. By id, and by title only for a task saved before tasks kept the id.
+ */
+function settles(task: ChecklistEntry, finding: GeneratedEntry): boolean {
+  if (task.kind !== "task") return false;
+  return task.sourceFlagId ? task.sourceFlagId === finding.sourceFlagId : task.label === finding.label;
+}
+
+/**
+ * The finding is more serious than when its task was ticked, so the tick no
+ * longer covers it: one id can be a warning first and a visa needed later,
+ * and an overspend can grow.
+ */
+function worse(task: ChecklistEntry, finding: GeneratedEntry): boolean {
+  return (
+    (task.sourceSeverity !== undefined && RANK[finding.sourceSeverity!] > RANK[task.sourceSeverity]) ||
+    (task.sourceAmount !== undefined &&
+      finding.sourceAmount !== undefined &&
+      finding.sourceAmount > task.sourceAmount)
+  );
+}
+
+/**
+ * Pairs each finding with its task, one task to a finding. A task that carries
+ * the finding's id wins over one matched by title, so an old task whose title
+ * comes round again cannot take the finding from its own task.
+ */
+function claim(
+  findings: GeneratedEntry[],
+  checklist: ChecklistEntry[],
+): Map<ChecklistEntry, GeneratedEntry> {
+  const pairs = new Map<ChecklistEntry, GeneratedEntry>();
+  for (const finding of findings) {
+    const matches = checklist.filter((entry) => !pairs.has(entry) && settles(entry, finding));
+    const task = matches.find((entry) => entry.sourceFlagId) ?? matches[0];
+    if (task) pairs.set(task, finding);
+  }
+  return pairs;
+}
+
+export interface Pairing {
+  /** The task that ticks off each finding that needs action, by finding id. */
+  taskFor: Map<string, ChecklistEntry>;
+  /** Ids of the findings a ticked task has handled. */
+  settled: Set<string>;
+  /** Every task no current finding claims: typed, from the kind of trip, or left over. */
+  ownTasks: ChecklistEntry[];
+}
+
+export function pairFindings(flags: Flag[], checklist: ChecklistEntry[]): Pairing {
+  const pairs = claim(generateTasks(flags), checklist);
+  const taskFor = new Map([...pairs].map(([task, finding]) => [finding.sourceFlagId!, task]));
+  const settled = new Set(
+    [...pairs]
+      .filter(([task, finding]) => task.done && !worse(task, finding))
+      .map(([, finding]) => finding.sourceFlagId!),
+  );
+  const ownTasks = checklist.filter((entry) => entry.kind === "task" && !pairs.has(entry));
+  return { taskFor, settled, ownTasks };
+}
+
+export interface Reconciled {
+  kept: ChecklistEntry[];
+  /** New entries. A fresh task for a finding that grew worse goes to whoever had the old one. */
+  added: [ChecklistKind, GeneratedEntry & Pick<ChecklistEntry, "assigneeId">][];
+}
+
+/**
+ * What the store keeps of a trip's saved entries, and what it adds, given the
+ * entries the trip produces now. Generated entries are added if missing, and
+ * an untouched one the trip no longer produces is retired: move the dates and
+ * "Layers for 16–22°C" gives way to the new range instead of sitting beside
+ * it. A ticked box or an assignment is someone's work, so that entry is never
+ * removed, unless its finding has grown worse since it was ticked: the tick
+ * no longer covers it, so the finding opens again with a fresh task. A
+ * finding's task follows the finding's wording, so a rename keeps the tick.
+ */
+export function reconcileChecklist(
+  saved: ChecklistEntry[],
+  generated: [ChecklistKind, GeneratedEntry[]][],
+): Reconciled {
+  const pairs = claim(
+    generated.flatMap(([, entries]) => entries.filter((entry) => entry.sourceFlagId)),
+    saved,
+  );
+  // Only entries no finding raised count by label: a task whose finding has
+  // gone is not kept alive by another finding with the same title.
+  const produced = new Set(
+    generated.flatMap(([kind, entries]) =>
+      entries.filter((entry) => !entry.sourceFlagId).map((entry) => `${kind}:${entry.label}`),
+    ),
+  );
+  const handover = new Map<GeneratedEntry, string | undefined>();
+
+  const kept = saved.flatMap((entry): ChecklistEntry[] => {
+    const finding = pairs.get(entry);
+    if (!finding) {
+      const keep =
+        !entry.generatedFrom ||
+        entry.done ||
+        Boolean(entry.assigneeId) ||
+        produced.has(`${entry.kind}:${entry.label}`);
+      return keep ? [entry] : [];
+    }
+    if (entry.done && worse(entry, finding)) {
+      pairs.delete(entry);
+      handover.set(finding, entry.assigneeId);
+      return [];
+    }
+
+    const next: ChecklistEntry = {
+      ...entry,
+      label: finding.label,
+      detail: finding.detail,
+      sourceFlagId: finding.sourceFlagId,
+      // A ticked task keeps the severity it was ticked at. Its amount can only
+      // have fallen since (a rise retired it above) and follows the finding
+      // down, so any rise past what its label says opens it again.
+      sourceAmount: entry.done ? (finding.sourceAmount ?? entry.sourceAmount) : finding.sourceAmount,
+      sourceSeverity: entry.done
+        ? (entry.sourceSeverity ?? finding.sourceSeverity)
+        : finding.sourceSeverity,
+    };
+    const fields = ["label", "detail", "sourceFlagId", "sourceAmount", "sourceSeverity"] as const;
+    return [fields.every((field) => next[field] === entry[field]) ? entry : next];
+  });
+
+  const claimed = new Set(pairs.values());
+  const existing = new Set(kept.map((entry) => `${entry.kind}:${entry.label}`));
+  const added = generated.flatMap(([kind, entries]) =>
+    entries
+      .filter((entry) =>
+        entry.sourceFlagId ? !claimed.has(entry) : !existing.has(`${kind}:${entry.label}`),
+      )
+      .map((entry): Reconciled["added"][number] => [
+        kind,
+        { ...entry, assigneeId: handover.get(entry) },
+      ]),
+  );
+
+  return { kept, added };
+}
+
+/* ------------------------------------------------------------ readiness */
+
+/**
+ * One number for "how ready is this trip", computed from the same two lists
+ * the Checks screen shows. Ticking a pre-trip task settles the check that
+ * raised it, so the ring on the trip screen moves the moment you tick a box —
+ * the two screens are the same fact, seen twice.
+ */
+export interface Readiness {
+  /** Non-info checks plus packing entries: everything with a done state. */
+  total: number;
+  done: number;
+  /** 0 to 1. A trip with nothing to do is ready, not zero. */
+  share: number;
+  /** The non-info checks alone, so a counter can say what it counts. */
+  checks: { done: number; total: number };
+  /** The packing list alone, which its own panel counts the same way. */
+  packing: { done: number; total: number };
+  /** Criticals still outstanding — the "N things to fix" counter. */
+  criticalOpen: number;
+  /** Criticals a ticked task has settled, so progress is visible. */
+  criticalSettled: number;
+  /** Warnings still outstanding, which the trip hero names so a trip-level one is not lost off the overview. */
+  warningOpen: number;
+}
+
+export function readiness(flags: Flag[], checklist: ChecklistEntry[]): Readiness {
+  const packing = checklist.filter((entry) => entry.kind === "packing");
+  const { settled, ownTasks } = pairFindings(flags, checklist);
+
+  const actionable = flags.filter(needsAction);
+  const isSettled = (flag: Flag) => settled.has(flag.id);
+
+  const flagsDone = actionable.filter(isSettled).length;
+  const packingDone = packing.filter((entry) => entry.done).length;
+
+  // Tasks that are no check's, the same ones Pre-trip tasks lists, are work too.
+  const ownDone = ownTasks.filter((task) => task.done).length;
+
+  const total = actionable.length + packing.length + ownTasks.length;
+  const done = flagsDone + packingDone + ownDone;
+
+  return {
+    total,
+    done,
+    share: total === 0 ? 1 : done / total,
+    checks: { done: flagsDone, total: actionable.length },
+    packing: { done: packingDone, total: packing.length },
+    criticalOpen: actionable.filter((flag) => flag.severity === "critical" && !isSettled(flag))
+      .length,
+    criticalSettled: actionable.filter((flag) => flag.severity === "critical" && isSettled(flag))
+      .length,
+    warningOpen: actionable.filter((flag) => flag.severity === "warning" && !isSettled(flag)).length,
+  };
 }

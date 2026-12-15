@@ -2,13 +2,15 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { logAnthropicFailure } from "../anthropic-log";
+import { logAnthropicFailure, logPaidCall } from "../anthropic-log";
 import { paidFeaturesOff } from "../api/paid-switch";
 import type { BookingKind, ItemCategory, PlaceRef } from "../domain/types";
 import { groundPlace } from "../reference/places";
 import type { ExtractionInput, ExtractionResult, ItemDraft } from "./types";
 
 const MODEL = "claude-opus-5";
+/** A reading is a few hundred tokens of answer; thinking counts toward the cap too. */
+const MAX_TOKENS = 4000;
 
 const ExtractedItem = z.object({
   title: z.string(),
@@ -49,7 +51,7 @@ export async function extractFromImage(
   try {
     const response = await client.messages.parse({
       model: MODEL,
-      max_tokens: 16000,
+      max_tokens: MAX_TOKENS,
       system: SYSTEM,
       output_config: {
         effort: "low",
@@ -68,6 +70,7 @@ export async function extractFromImage(
         },
       ],
     });
+    logPaidCall("extract", "image", response);
 
     const parsed = response.parsed_output;
     if (!parsed) return null;
@@ -106,7 +109,7 @@ export async function extractWithLlm(
   try {
     const response = await client.messages.parse({
       model: MODEL,
-      max_tokens: 16000,
+      max_tokens: MAX_TOKENS,
       system: SYSTEM,
       output_config: {
         effort: "low",
@@ -119,6 +122,7 @@ export async function extractWithLlm(
         },
       ],
     });
+    logPaidCall("extract", "text", response);
 
     const parsed = response.parsed_output;
     if (!parsed) return null;
@@ -174,7 +178,7 @@ function toDraft(parsed: Extracted, input: ExtractionInput): ItemDraft {
         ? { amount: parsed.costAmount, currency: parsed.costCurrency.slice(0, MAX_FIELD).toUpperCase() }
         : undefined,
     costStatus:
-      parsed.costAmount !== null
+      parsed.costAmount !== null && parsed.costCurrency
         ? parsed.category === "booking"
           ? "actual"
           : "estimated"
