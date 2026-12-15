@@ -1,11 +1,12 @@
 import type { ChecklistEntry, ChecklistKind, GeneratedEntry } from "../checklists";
-import { generatePacking, generateTasks, purposeTasks } from "../checklists";
+import { generatePacking, generateTasks, purposeTasks, reconcileChecklist } from "../checklists";
 import type { Trip, TripItem, TripLeg, TripPurpose, Traveler } from "../domain/types";
 import type { AdviceResult } from "../advisor/types";
 import { fittingDivertSession, liveDivertSession } from "../divert/session";
 import type { DivertSession, RejoinOptionType } from "../divert/types";
 import type { ItemDraft } from "../extract/types";
 import { getCountry } from "../reference/countries";
+import { subscribeHolidays } from "../reference/holidays";
 import { getPurpose } from "../trip-purpose";
 import { runChecks } from "../rules";
 import { SEED_ITEMS, SEED_TRIP } from "./seed";
@@ -73,12 +74,6 @@ function withGeneratedChecklists(state: AppState): AppState {
   }
 }
 
-/**
- * Generated entries are added if missing, and an untouched one the trip no
- * longer produces is retired: move the dates and "Layers for 16–22°C" gives
- * way to the new range instead of sitting beside it. A ticked box or an
- * assignment is someone's work, so that entry is never removed or overwritten.
- */
 function generateChecklists(state: AppState): AppState {
   const trip = activeTrip(state);
   if (!trip) return state;
@@ -90,43 +85,31 @@ function generateChecklists(state: AppState): AppState {
     ["task", [...purposeTasks(trip), ...generateTasks(flags)]],
   ];
 
-  const current = new Set(
-    generated.flatMap(([kind, entries]) => entries.map((entry) => `${kind}:${entry.label}`)),
-  );
-  const checklist = state.checklist.filter(
-    (entry) =>
-      entry.tripId !== trip.id ||
-      !entry.generatedFrom ||
-      entry.done ||
-      Boolean(entry.assigneeId) ||
-      current.has(`${entry.kind}:${entry.label}`),
-  );
+  const saved = state.checklist.filter((entry) => entry.tripId === trip.id);
+  const { kept, added } = reconcileChecklist(saved, generated);
+  const unchanged =
+    added.length === 0 &&
+    kept.length === saved.length &&
+    kept.every((entry, index) => entry === saved[index]);
+  if (unchanged) return state;
 
-  const existing = new Set(
-    checklist
-      .filter((entry) => entry.tripId === trip.id)
-      .map((entry) => `${entry.kind}:${entry.label}`),
-  );
-  const additions: ChecklistEntry[] = [];
-
-  for (const [kind, entries] of generated) {
-    for (const entry of entries) {
-      if (existing.has(`${kind}:${entry.label}`)) continue;
-      additions.push({
+  const createdAt = new Date().toISOString();
+  return {
+    ...state,
+    checklist: [
+      ...state.checklist.filter((entry) => entry.tripId !== trip.id),
+      ...kept,
+      // The spread saves the finding's id, amount and severity with the task.
+      ...added.map(([kind, entry]) => ({
+        ...entry,
         id: id("chk"),
         tripId: trip.id,
         kind,
-        label: entry.label,
-        detail: entry.detail,
-        generatedFrom: entry.generatedFrom,
         done: false,
-        createdAt: new Date().toISOString(),
-      });
-    }
-  }
-
-  if (additions.length === 0 && checklist.length === state.checklist.length) return state;
-  return { ...state, checklist: [...checklist, ...additions] };
+        createdAt,
+      })),
+    ],
+  };
 }
 
 function migrateLegacy(raw: string): AppState | undefined {
@@ -231,6 +214,15 @@ function set(next: AppState): void {
   write(next);
   for (const listener of listeners) listener();
 }
+
+// A holiday clash is only found once its country's calendar arrives, which is
+// no write of ours, so the checklist is rebuilt then to give it a tick box.
+// On the server state stays unset, so this does nothing there.
+subscribeHolidays(() => {
+  if (!state) return;
+  const next = withGeneratedChecklists(state);
+  if (next !== state) set(next);
+});
 
 /**
  * Store-wide invariants applied on every write. A diversion only survives

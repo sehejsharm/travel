@@ -14,7 +14,7 @@ import { FlagCard, SeveritySummary, severityLabel } from "@/components/flag-card
 import { Card, EmptyState, ScreenHeader, ScreenSkeleton, SectionTitle } from "@/components/ui";
 import type { Flag, FlagSeverity, TripItem } from "@/lib/domain/types";
 import { offersFor } from "@/lib/partners";
-import { readiness, settledFlagIds } from "@/lib/readiness";
+import { pairFindings, readiness } from "@/lib/checklists";
 import { useTripView } from "@/lib/store/use-store";
 
 const FILTERS: { value: FlagSeverity | "all"; label: string }[] = [
@@ -49,7 +49,7 @@ function ChecksScreenInner() {
   // sort by it, so a ticked row stays under the finger until you come back.
   const [opened, setOpened] = useState<{ tripId: string; settled: Set<string> }>();
   if (hydrated && trip && opened?.tripId !== trip.id) {
-    setOpened({ tripId: trip.id, settled: settledFlagIds(checklist) });
+    setOpened({ tripId: trip.id, settled: pairFindings(flags, checklist).settled });
   }
 
   // Written to the address as well, so a reload or a bookmark keeps it.
@@ -74,14 +74,15 @@ function ChecksScreenInner() {
     );
   }
 
-  const settled = settledFlagIds(checklist);
+  // Each finding carries the task it raised, so the two are one row rather than
+  // the same problem twice.
+  const { taskFor, settled, ownTasks } = pairFindings(flags, checklist);
   const progress = readiness(flags, checklist);
-  const isSettled = (flagId: string, title: string) => settled.has(flagId) || settled.has(title);
 
   // Handled checks sit at the bottom rather than vanishing, so a tick reads as
   // progress instead of as something going missing.
   const handledAtOpen = opened?.settled ?? settled;
-  const sunk = (flag: Flag) => Number(handledAtOpen.has(flag.id) || handledAtOpen.has(flag.title));
+  const sunk = (flag: Flag) => Number(handledAtOpen.has(flag.id));
   const visible = (filter === "all" ? flags : flags.filter((flag) => flag.severity === filter))
     .slice()
     .sort((a, b) => sunk(a) - sunk(b));
@@ -94,17 +95,6 @@ function ChecksScreenInner() {
   const offers = offersFor(trip, items);
   const tasks = checklist.filter((entry) => entry.kind === "task");
   const packing = checklist.filter((entry) => entry.kind === "packing");
-  // Each finding carries the task it raised, so the two are one row rather than
-  // the same problem twice. The store keeps no flag id on a generated task, so
-  // the title is what matches, as it is for readiness.
-  const taskFor = new Map(
-    flags.map((flag) => [
-      flag.id,
-      tasks.find((task) => task.sourceFlagId === flag.id || task.label === flag.title),
-    ]),
-  );
-  const linked = new Set([...taskFor.values()].map((task) => task?.id));
-  const ownTasks = tasks.filter((task) => !linked.has(task.id));
 
   const findings = (group: Flag[], stagger: boolean) => (
     <ul className={`${stagger ? "stagger " : ""}divide-y divide-line`}>
@@ -112,7 +102,7 @@ function ChecksScreenInner() {
         <FlagCard
           key={flag.id}
           flag={flag}
-          settled={isSettled(flag.id, flag.title)}
+          settled={settled.has(flag.id)}
           index={Math.min(ordered.indexOf(flag), 10)}
           task={taskFor.get(flag.id)}
           travelers={trip.travelers}

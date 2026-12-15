@@ -148,7 +148,7 @@ export function SeveritySummary({
   settledIds?: Set<string>;
 }) {
   const open = settledIds
-    ? flags.filter((flag) => !settledIds.has(flag.id) && !settledIds.has(flag.title))
+    ? flags.filter((flag) => !settledIds.has(flag.id))
     : flags;
 
   const counts = {

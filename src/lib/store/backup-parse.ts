@@ -7,6 +7,7 @@ import {
   type BookingKind,
   type CostStatus,
   type ExtractionMethod,
+  type FlagSeverity,
   type TripPurpose,
 } from "../domain/types";
 import { BACKUP_VERSION, backupSizeError, type Backup } from "./backup";
@@ -151,6 +152,8 @@ const checklistEntry = z.looseObject({
   detail: optional(text),
   generatedFrom: optional(text),
   sourceFlagId: optional(text),
+  sourceAmount: optional(z.number()),
+  sourceSeverity: optional(oneOf<FlagSeverity>({ critical: true, warning: true, info: true })),
   assigneeId: optional(text),
   done: z.boolean(),
   createdAt: text,

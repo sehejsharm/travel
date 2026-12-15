@@ -49,6 +49,7 @@ export function lodgingCoverage({ trip, items }: RuleContext): Flag[] {
         .map((night) => formatDay(night))
         .join(", ")}. Either a booking has not been filed yet, or there is a real gap.`,
       itemIds: stays.map((stay) => stay.id),
+      amount: uncovered.length,
     },
   ];
 }

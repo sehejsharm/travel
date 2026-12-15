@@ -164,6 +164,8 @@ export interface Flag {
   itemIds: string[];
   /** Shown where a flag rests on reference data the user must confirm themselves. */
   verifyWith?: string;
+  /** How much of it there is, where more should open a ticked Finding again: the overspend for the budget, the uncovered nights for lodging. */
+  amount?: number;
 }
 
 export const CATEGORY_LABELS: Record<ItemCategory, string> = {

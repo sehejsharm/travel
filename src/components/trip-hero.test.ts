@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Traveler, Trip, TripItem } from "@/lib/domain/types";
-import type { Readiness } from "@/lib/readiness";
+import type { Readiness } from "@/lib/checklists";
 import { TripHero } from "./trip-hero";
 
 /*

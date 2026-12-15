@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Trip, TripItem } from "@/lib/domain/types";
-import type { Readiness } from "@/lib/readiness";
+import type { Readiness } from "@/lib/checklists";
 import { getCountry } from "@/lib/reference/countries";
 import { flagEmoji, heroGradient, hueGradient } from "@/lib/theme";
 import { daysBetween, formatDay } from "@/lib/rules";

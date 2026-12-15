@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChecklistEntry } from "./checklists";
+import { generateTasks, pairFindings, readiness } from "./checklists";
 import type { Flag, Trip } from "./domain/types";
-import { readiness, settledFlagIds } from "./readiness";
 import { runChecks } from "./rules";
 
 function flag(patch: Partial<Flag> = {}): Flag {
@@ -76,6 +76,16 @@ describe("readiness", () => {
     expect(readiness([], [{ ...own, done: true }]).share).toBe(1);
   });
 
+  it("counts a task the kind of trip added, as the Pre-trip tasks list shows it", () => {
+    const receipts = entry({ id: "o1", label: "Keep every receipt", generatedFrom: "business trip" });
+    expect(readiness([], [receipts]).total).toBe(1);
+    expect(readiness([], [{ ...receipts, done: true }]).share).toBe(1);
+  });
+
+  it("does not count a finding's task again as one of your own", () => {
+    expect(readiness([flag()], [entry({ sourceFlagId: "f1" })]).total).toBe(1);
+  });
+
   it("ignores info-level checks, which are not work", () => {
     expect(readiness([flag({ severity: "info" })], []).total).toBe(0);
   });
@@ -94,11 +104,56 @@ describe("readiness", () => {
     expect(progress.checks).toEqual({ done: 1, total: 2 });
     expect(progress.packing).toEqual({ done: 1, total: 3 });
   });
+});
 
-  it("reports which checks a ticked box has settled", () => {
-    const settled = settledFlagIds([entry({ sourceFlagId: "f1", done: true })]);
-    expect(settled.has("f1")).toBe(true);
-    expect(settledFlagIds([entry({ sourceFlagId: "f1" })]).has("f1")).toBe(false);
+describe("pairing findings with their tasks", () => {
+  it("pairs by id when the title has changed, and only a ticked task settles", () => {
+    const task = entry({ sourceFlagId: "f1", label: "Sehej needs a visa for Japan", done: true });
+    const renamed = [flag({ title: "Sehaj needs a visa for Japan" })];
+
+    expect(pairFindings(renamed, [task]).taskFor.get("f1")).toBe(task);
+    expect(pairFindings(renamed, [task]).settled.has("f1")).toBe(true);
+    expect(pairFindings(renamed, [{ ...task, done: false }]).settled.has("f1")).toBe(false);
+  });
+
+  it("pairs a task saved before tasks kept the id by its title", () => {
+    const task = entry({ done: true });
+    expect(pairFindings([flag()], [task]).taskFor.get("f1")).toBe(task);
+  });
+
+  it("never pairs a task that has an id by its title alone", () => {
+    const pairing = pairFindings([flag()], [entry({ sourceFlagId: "f9", done: true })]);
+
+    expect(pairing.taskFor.has("f1")).toBe(false);
+    expect(pairing.settled.has("f1")).toBe(false);
+  });
+
+  it("settles findings by id only", () => {
+    expect([...pairFindings([flag()], [entry({ done: true })]).settled]).toEqual(["f1"]);
+  });
+
+  it("leaves paired tasks out of your own tasks", () => {
+    const own = entry({ id: "o1", label: "Book the dog sitter", generatedFrom: undefined });
+    expect(pairFindings([flag()], [entry({ sourceFlagId: "f1" }), own]).ownTasks).toEqual([own]);
+  });
+
+  it("does not settle a finding that turned critical since its task was ticked", () => {
+    const ticked = entry({ sourceFlagId: "f1", sourceSeverity: "warning", done: true });
+
+    expect(pairFindings([flag()], [ticked]).settled.has("f1")).toBe(false);
+    expect(pairFindings([flag({ severity: "warning" })], [ticked]).settled.has("f1")).toBe(true);
+  });
+});
+
+describe("pre-trip tasks from findings", () => {
+  it("makes a task for a warning outside compliance, money and conflicts, such as a holiday clash", () => {
+    const clash = flag({
+      id: "holiday:AE",
+      severity: "warning",
+      category: "prep",
+      title: "New Year's Day falls on a day you have plans",
+    });
+    expect(generateTasks([clash])).toMatchObject([{ label: clash.title, sourceFlagId: "holiday:AE" }]);
   });
 });
 
