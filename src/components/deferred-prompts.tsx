@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import type { Trip, TripItem } from "@/lib/domain/types";
+import { daysBetween } from "@/lib/rules";
+import { lastBackupAt } from "@/lib/store/backup";
 import { dismissPrompt } from "@/lib/store/state";
 import { BorderlessButton } from "./form";
 import { SECONDARY_BUTTON_CLASSES } from "./styles";
@@ -20,7 +22,7 @@ interface Prompt {
  * trip is real enough to make the question worth answering. Each can be waved
  * away for good.
  */
-function pending(trip: Trip, items: TripItem[]): Prompt[] {
+function pending(trip: Trip, items: TripItem[], lastBackup: string | undefined, now: Date): Prompt[] {
   const dismissed = new Set(trip.dismissedPrompts ?? []);
   const prompts: Prompt[] = [];
 
@@ -64,12 +66,25 @@ function pending(trip: Trip, items: TripItem[]): Prompt[] {
     });
   }
 
+  // The trips are on this device alone, and a phone lost on the way takes
+  // them, so a trip close at hand with no recent backup asks for one.
+  const startsIn = daysBetween(now, trip.startDate);
+  if (!trip.datesTbd && startsIn > -1 && startsIn <= 14 && (!lastBackup || daysBetween(lastBackup, now) > 14)) {
+    prompts.push({
+      id: "backup",
+      title: "Back up before you go",
+      body: "Your trips are only on this device. Save a backup file and keep a copy somewhere else, such as a private cloud drive.",
+      href: "/more#this-device",
+      cta: "Back up",
+    });
+  }
+
   return prompts.filter((prompt) => !dismissed.has(prompt.id));
 }
 
 export function DeferredPrompts({ trip, items }: { trip: Trip; items: TripItem[] }) {
   // One at a time: a stack of nags is just a second empty state.
-  const prompt = pending(trip, items)[0];
+  const prompt = pending(trip, items, lastBackupAt(), new Date())[0];
   if (!prompt) return null;
 
   return (

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Trip } from "../domain/types";
 import { runChecks } from "../rules";
 import type { AppState } from "./state";
@@ -9,7 +9,9 @@ import {
   backupSizeError,
   buildBackup,
   BACKUP_VERSION,
+  lastBackupAt,
   MAX_BACKUP_BYTES,
+  noteBackup,
   restore,
   type Backup,
   type RestoreMode,
@@ -225,6 +227,39 @@ describe("backup", () => {
   });
 });
 
+describe("the last backup date", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is remembered on this device, beside the trips rather than in them", () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => void stored.set(key, value),
+      },
+    });
+
+    expect(lastBackupAt()).toBeUndefined();
+    noteBackup(new Date("2026-12-01T10:00:00Z"));
+
+    expect(lastBackupAt()).toBe("2026-12-01T10:00:00.000Z");
+    expect(stored.get("manifest.backup.last")).toBe("2026-12-01T10:00:00.000Z");
+    expect(stored.has("manifest.state.v2")).toBe(false);
+  });
+
+  it("is simply not known when storage is blocked", () => {
+    const blocked = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    vi.stubGlobal("window", { localStorage: { getItem: blocked, setItem: blocked } });
+
+    expect(() => noteBackup()).not.toThrow();
+    expect(lastBackupAt()).toBeUndefined();
+  });
+});
+
 describe("backup size", () => {
   it("lets through anything a real backup could be", () => {
     expect(backupSizeError(0)).toBeUndefined();
@@ -379,6 +414,64 @@ describe("backup records", () => {
 
     if ("error" in parsed) throw new Error(parsed.error);
     expect(parsed.state.activeTripId).toBe("t1");
+  });
+});
+
+describe("the readable part of a damaged backup", () => {
+  const japan = state().trips[0];
+  const flight = everything().items[0];
+
+  function twoTrips(): string {
+    const peru: Trip = { ...japan, id: "t2", name: "Peru", destinationCountries: ["PE"] };
+    return edited(
+      (file) => {
+        delete (file.state.trips[1] as Partial<Trip>).endDate;
+      },
+      state({ trips: [japan, peru], items: [flight, { ...flight, id: "i2", tripId: "t2" }] }),
+    );
+  }
+
+  it("keeps the refusal as it was, and offers the trips that read, listing what is left out", () => {
+    const parsed = parseBackup(twoTrips());
+
+    if (!("error" in parsed)) throw new Error("expected the backup to be refused");
+    expect(parsed.error).toBe("That backup is damaged, so nothing was restored. Trip 2 (“Peru”): end date is missing.");
+    expect(parsed.readable?.state.trips.map((trip) => trip.name)).toEqual(["Japan"]);
+    expect(parsed.readable?.state.items.map((item) => item.id)).toEqual(["i1"]);
+    expect(parsed.readable?.state.activeTripId).toBe("t1");
+    expect(parsed.readable?.skipped).toEqual([
+      "Trip 2 (“Peru”): end date is missing.",
+      "1 more record belonged to a trip left out.",
+    ]);
+  });
+
+  it("leaves out a damaged record of a trip that reads, and a list that is not a list", () => {
+    const broken = edited(
+      (file) => {
+        (file.state.items[1] as unknown as Record<string, unknown>).category = "food";
+        (file.state as unknown as Record<string, unknown>).checklist = { 0: "Passport" };
+      },
+      state({ items: [flight, { ...flight, id: "i2" }] }),
+    );
+    const parsed = parseBackup(broken);
+
+    if (!("error" in parsed)) throw new Error("expected the backup to be refused");
+    expect(parsed.readable?.state.items.map((item) => item.id)).toEqual(["i1"]);
+    expect(parsed.readable?.state.checklist).toEqual([]);
+    expect(parsed.readable?.skipped).toEqual([
+      "Filed item 2 (“AI 306 DEL → NRT”): category is “food”, which Manifest does not know.",
+      "Checklist should be a list.",
+    ]);
+  });
+
+  it("has no readable part when no trip reads", () => {
+    const broken = edited((file) => {
+      delete (file.state.trips[0] as Partial<Trip>).endDate;
+    });
+
+    expect(parseBackup(broken)).toEqual({
+      error: "That backup is damaged, so nothing was restored. Trip 1 (“Japan”): end date is missing.",
+    });
   });
 });
 

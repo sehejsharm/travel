@@ -11,6 +11,7 @@ import {
   type TripPurpose,
 } from "../domain/types";
 import { BACKUP_VERSION, backupSizeError, type Backup } from "./backup";
+import type { AppState } from "./state";
 
 /*
  * Reading a backup file back in. Its own module, loaded only when someone
@@ -302,8 +303,50 @@ function describeIssue(issue: z.core.$ZodIssue, root: unknown): string {
 
 /* ------------------------------------------------------------- reading */
 
+/** A checked file as the backup to restore, whether it was read whole or in part. */
+function backupOf(
+  version: number,
+  exportedAt: unknown,
+  { trips, activeTripId, ...lists }: Omit<AppState, "activeTripId" | "divert"> & { activeTripId?: unknown },
+): Backup {
+  return {
+    format: "manifest.backup",
+    version,
+    exportedAt: typeof exportedAt === "string" ? exportedAt : "",
+    state: {
+      trips,
+      // One that names no trip in the file would leave nothing selected.
+      activeTripId: trips.some((entry) => entry.id === activeTripId)
+        ? (activeTripId as string)
+        : (trips[0]?.id ?? ""),
+      ...lists,
+    },
+  };
+}
+
+/** The entries of one list that pass their own check, with a line in skipped for each that does not. */
+function readable<T extends z.ZodType>(
+  raw: Record<string | number, unknown>,
+  list: string,
+  schema: T,
+  skipped: string[],
+): z.output<T>[] {
+  const entries = z.array(z.unknown()).safeParse(raw[list] ?? []);
+  if (!entries.success) {
+    skipped.push(describeIssue({ ...entries.error.issues[0], path: [list] }, raw));
+    return [];
+  }
+  return entries.data.flatMap((entry, index) => {
+    const checked = schema.safeParse(entry);
+    if (checked.success) return [checked.data];
+    const [issue] = checked.error.issues;
+    skipped.push(describeIssue({ ...issue, path: [list, index, ...issue.path] }, raw));
+    return [];
+  });
+}
+
 /** Parsed and checked rather than trusted — this file came off a disk. */
-export function parseBackup(text: string): Backup | { error: string } {
+export function parseBackup(text: string): Backup | { error: string; readable?: Backup & { skipped: string[] } } {
   const tooLarge = backupSizeError(text.length);
   if (tooLarge) return { error: tooLarge };
 
@@ -346,27 +389,40 @@ export function parseBackup(text: string): Backup | { error: string } {
     const more = rest.length
       ? ` There ${rest.length === 1 ? "is 1 more problem" : `are ${rest.length} more problems`} after that one.`
       : "";
-    return {
-      error: `That backup is damaged, so nothing was restored. ${describeIssue(first, raw)}${more}`,
+    const error = `That backup is damaged, so nothing was restored. ${describeIssue(first, raw)}${more}`;
+
+    // A damaged file may be all someone has, so what can be read is offered
+    // on its own, with a line for each record left out.
+    const skipped: string[] = [];
+    const trips = readable(raw, "trips", trip, skipped);
+    if (trips.length === 0) return { error };
+    const kept = new Set(trips.map((entry) => entry.id));
+    let orphans = 0;
+    const onKeptTrip = <T extends { tripId: string }>(entries: T[]) => {
+      const onKept = entries.filter((entry) => kept.has(entry.tripId));
+      orphans += entries.length - onKept.length;
+      return onKept;
     };
+    const part = backupOf(candidate.version, candidate.exportedAt, {
+      trips,
+      items: onKeptTrip(readable(raw, "items", item, skipped)),
+      checklist: onKeptTrip(readable(raw, "checklist", checklistEntry, skipped)),
+      advice: onKeptTrip(readable(raw, "advice", cachedAdvice, skipped)),
+      activeTripId: raw.activeTripId,
+    });
+    if (orphans > 0) {
+      skipped.push(`${orphans} more ${orphans === 1 ? "record" : "records"} belonged to a trip left out.`);
+    }
+    return { error, readable: { ...part, skipped } };
   }
 
   const { trips, items, checklist, advice, activeTripId } = checked.data;
-
-  return {
-    format: "manifest.backup",
-    version: candidate.version,
-    exportedAt: typeof candidate.exportedAt === "string" ? candidate.exportedAt : "",
-    state: {
-      trips,
-      // One that names no trip in the file would leave nothing selected.
-      activeTripId: trips.some((entry) => entry.id === activeTripId)
-        ? (activeTripId as string)
-        : (trips[0]?.id ?? ""),
-      items,
-      checklist: checklist ?? [],
-      advice: advice ?? [],
-    },
-  };
+  return backupOf(candidate.version, candidate.exportedAt, {
+    trips,
+    items,
+    checklist: checklist ?? [],
+    advice: advice ?? [],
+    activeTripId,
+  });
 }
 

@@ -2,15 +2,18 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { download } from "@/lib/download";
+import { daysBetween } from "@/lib/rules";
 import {
   backupFilename,
   backupSizeError,
   buildBackup,
+  lastBackupAt,
+  noteBackup,
   restore,
   type Backup,
   type RestoreMode,
 } from "@/lib/store/backup";
-import { storageFootprint, wipeEverything } from "@/lib/store/state";
+import { saveFailed, storageFootprint, wipeEverything } from "@/lib/store/state";
 import { useTripView } from "@/lib/store/use-store";
 import { BorderlessButton, DestructiveButton, PrimaryButton, SecondaryButton } from "./form";
 import { RecoveryNotice } from "./recovery-notice";
@@ -24,6 +27,15 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB`;
 }
 
+/** How long ago the last backup file was saved, in whole days. */
+function since(iso: string | undefined): string {
+  if (!iso) return "never";
+  const days = Math.floor(daysBetween(iso, new Date()));
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  return `${days} days ago`;
+}
+
 /**
  * The counterweight to storing everything locally: a file the user keeps, and
  * an honest read on how much room the trip is taking. Without this, "clear
@@ -32,14 +44,17 @@ export function formatBytes(bytes: number): string {
 export function BackupPanel() {
   const { state } = useTripView();
   const input = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<Backup | null>(null);
+  const [pending, setPending] = useState<(Backup & { skipped?: string[] }) | null>(null);
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
   const [quota, setQuota] = useState<{ usage: number; quota: number }>();
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [kept, setKept] = useState<boolean>();
   const errorId = useId();
 
   const footprint = storageFootprint();
+  const lastBackup = lastBackupAt();
+  const hasTrips = state.trips.length > 0;
 
   useEffect(() => {
     navigator.storage
@@ -54,8 +69,17 @@ export function BackupPanel() {
       });
   }, [state]);
 
+  // Asked once there is a trip to keep: Chrome and Firefox may then leave the
+  // data alone when the disk runs short. Firefox asks the person, so it is
+  // asked here beside the explanation. It does not stop Safari's removal after
+  // 7 days away, which only the Home Screen does.
+  useEffect(() => {
+    if (hasTrips) navigator.storage?.persist?.().then(setKept, () => undefined);
+  }, [hasTrips]);
+
   function exportBackup() {
     download(backupFilename(), JSON.stringify(buildBackup(state), null, 2), "application/json");
+    noteBackup();
     setMessage(`Saved ${backupFilename()}.`);
     setError(undefined);
   }
@@ -85,10 +109,18 @@ export function BackupPanel() {
     }
 
     // The checker (and zod with it) loads only when a file is actually restored.
-    const { parseBackup } = await import("@/lib/store/backup-parse");
-    const parsed = parseBackup(text);
+    let parsed;
+    try {
+      const { parseBackup } = await import("@/lib/store/backup-parse");
+      parsed = parseBackup(text);
+    } catch {
+      refuse("The backup checker did not load. Check your connection, then pick the file again.");
+      return;
+    }
     if ("error" in parsed) {
       refuse(parsed.error);
+      // What could be read is offered beside the reason the rest could not.
+      if (parsed.readable) setPending(parsed.readable);
       return;
     }
 
@@ -98,6 +130,13 @@ export function BackupPanel() {
 
   function apply(mode: RestoreMode) {
     if (!pending) return;
+    // What Replace removes goes into a file first, so a wrong pick can be put
+    // back with Restore from file.
+    const undo =
+      mode === "replace" && hasTrips
+        ? `manifest-before-restore-${new Date().toISOString().slice(0, 10)}.json`
+        : undefined;
+    if (undo) download(undo, JSON.stringify(buildBackup(state), null, 2), "application/json");
     try {
       restore(pending, mode);
     } catch {
@@ -105,10 +144,16 @@ export function BackupPanel() {
       refuse("That backup could not be restored, so nothing was changed.");
       return;
     }
+    if (saveFailed()) {
+      refuse("That backup is on screen, but this device would not save it, so it goes when the app closes.");
+      return;
+    }
+    const saved = undo ? ` What was here before is saved as ${undo}.` : "";
+    setError(undefined);
     setMessage(
       mode === "merge"
         ? `Merged ${pending.state.trips.length} trip(s) into what you had.`
-        : `Replaced everything with ${pending.state.trips.length} trip(s).`,
+        : `Replaced everything with ${pending.state.trips.length} trip(s).${saved}`,
     );
     setPending(null);
   }
@@ -127,11 +172,16 @@ export function BackupPanel() {
           </p>
           <p className="mt-1 text-footnote text-ink-soft">
             The file holds names, passport details, booking references and notes, so keep it
-            somewhere private.
+            somewhere private. Keep a copy off this phone or laptop too, such as a private cloud
+            drive that keeps old versions.
           </p>
         </div>
 
         <dl className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-ink-soft tabular">
+          <div className="flex gap-1">
+            <dt>last backup</dt>
+            <dd className="text-ink">{since(lastBackup)}</dd>
+          </div>
           <div className="flex gap-1">
             <dt>this trip data</dt>
             <dd className="text-ink">{formatBytes(footprint.bytes)}</dd>
@@ -146,6 +196,12 @@ export function BackupPanel() {
               <dd className={nearFull ? "status-critical text-critical" : "text-ink"}>
                 {formatBytes(quota.usage)} of {formatBytes(quota.quota)}
               </dd>
+            </div>
+          )}
+          {kept !== undefined && (
+            <div className="flex gap-1">
+              <dt>kept if space runs short</dt>
+              <dd className="text-ink">{kept ? "yes" : "no"}</dd>
             </div>
           )}
         </dl>
@@ -184,10 +240,25 @@ export function BackupPanel() {
         {pending && (
           <div className="rounded-control border border-accent bg-accent-soft p-3">
             <p className="text-footnote">
-              That backup holds {pending.state.trips.length} trip(s) and {pending.state.items.length}{" "}
-              filed item(s)
+              {pending.skipped ? "What can be read holds" : "That backup holds"}{" "}
+              {pending.state.trips.length} trip(s) and {pending.state.items.length} filed item(s)
               {pending.exportedAt && `, saved ${pending.exportedAt.slice(0, 10)}`}.
             </p>
+            {pending.state.trips.length > 0 && (
+              <p className="mt-1 text-footnote text-ink-soft">
+                {pending.state.trips.map((trip) => trip.name).join(", ")}
+              </p>
+            )}
+            {pending.skipped && pending.skipped.length > 0 && (
+              <div className="mt-2 text-footnote">
+                <p>Left out:</p>
+                <ul className="mt-1 list-disc pl-5 text-ink-soft">
+                  {pending.skipped.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <PrimaryButton type="button" onClick={() => apply("merge")} className="sm:w-auto">
                 Add to what I have

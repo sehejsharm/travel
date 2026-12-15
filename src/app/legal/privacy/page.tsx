@@ -223,8 +223,8 @@ export default function PrivacyPolicy() {
             </>,
             <>
               <Term>A few preferences:</Term> whether you have seen the introduction, whether the
-              sidebar is folded, whether you dismissed the offer to install the app, and when you
-              were last asked to rate it, or that you said no.
+              sidebar is folded, whether you dismissed the offer to install the app, when you last
+              saved a backup file, and when you were last asked to rate it, or that you said no.
             </>,
             <>
               <Term>Unfinished work on the Add screen:</Term> an item you are typing in, or text you
@@ -261,7 +261,8 @@ export default function PrivacyPolicy() {
               yourself needs no permission.
             </>,
             <>
-              <Term>Storage:</Term> to keep your trip on this device. This is the whole product.
+              <Term>Storage:</Term> to keep your trip on this device. This is the whole product. It
+              also asks the browser to keep your trips when space runs short.
             </>,
           ]}
         />

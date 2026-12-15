@@ -43,6 +43,28 @@ export function backupFilename(now = new Date()): string {
   return `manifest-backup-${now.toISOString().slice(0, 10)}.json`;
 }
 
+/**
+ * When this device last saved a backup file. Device-only: kept beside the
+ * trips rather than in them, so a restore never changes it.
+ */
+const LAST_BACKUP_KEY = "manifest.backup.last";
+
+export function lastBackupAt(): string | undefined {
+  try {
+    return window.localStorage.getItem(LAST_BACKUP_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function noteBackup(now = new Date()): void {
+  try {
+    window.localStorage.setItem(LAST_BACKUP_KEY, now.toISOString());
+  } catch {
+    // Storage blocked: the date is just not remembered.
+  }
+}
+
 /** Why a file of this size cannot be a backup, or nothing when it can. */
 export function backupSizeError(bytes: number): string | undefined {
   if (bytes <= MAX_BACKUP_BYTES) return undefined;
